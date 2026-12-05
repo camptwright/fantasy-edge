@@ -112,7 +112,9 @@ async def lifespan(_: FastAPI):
         await dispose_api_engine()
 
 
-app = FastAPI(title="Fantasy Edge", version="0.1.0", lifespan=lifespan)
+# No public docs: sports-api is internet-facing and the schema maps every endpoint.
+app = FastAPI(title="Fantasy Edge", version="0.1.0", lifespan=lifespan,
+              docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(PerformanceMiddleware)
 
 
