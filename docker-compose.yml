@@ -59,6 +59,13 @@ services:
     <<: *app
     command: ["uvicorn", "src.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     expose: ["8000"]
+    healthcheck:
+      # python:3.12-slim has no curl; urlopen raises on any non-2xx.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     environment:
       ADJUTANT_API_URL: "${ADJUTANT_API_URL:-}"
       ADJUTANT_API_TOKEN: "${ADJUTANT_API_TOKEN:-}"
@@ -125,6 +132,14 @@ services:
     # reaches it over this compose network by container name once connected
     # (see DEPLOYMENT.md), same pattern as every other app on that host.
     expose: ["3000"]
+    healthcheck:
+      # Next standalone binds to $HOSTNAME, not 127.0.0.1. Any HTTP answer
+      # below 500 counts (unauthenticated requests get a redirect to Access).
+      test: ["CMD", "node", "-e", "fetch('http://'+process.env.HOSTNAME+':3000/',{redirect:'manual'}).then(r=>process.exit(r.status<500?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     environment:
       NODE_ENV: production
       FANTASY_API_URL: http://api:8000
@@ -138,7 +153,7 @@ services:
     mem_limit: 512m
 
   litellm:
-    image: ghcr.io/berriai/litellm:main-latest@sha256:d1fc1c122e2c1a0cec2b00540b220ff0d2682842758eb8bc64e373a1aedfec7e
+    image: ghcr.io/berriai/litellm:v1.112.2@sha256:3c608333c550304e7fbfa2bcfc0cb9d6a901bba99d9b797d0ea1e3dcb268ed6f
     networks: [fantasy]
     command: ["--config", "/config/litellm.yaml", "--port", "4000"]
     environment:
