@@ -151,6 +151,9 @@ class Settings(BaseSettings):
     ntfy_base_url: str = ""
     ntfy_topic: str = ""
     ntfy_token: str = ""
+    # Discord channel webhook URL (a secret - anyone holding it can post).
+    # Independent of ntfy: alerts go to every configured channel.
+    discord_webhook_url: str = ""
 
     # Raw HTTP response archive for direct-to-source scrapers (src/data/
     # scrapers/). A Docker named volume mounted here, not a host bind mount -

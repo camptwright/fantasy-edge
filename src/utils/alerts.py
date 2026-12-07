@@ -31,26 +31,48 @@ def bounded_message(message: str, limit: int = 3500) -> bytes:
 
 
 async def notify(message: str, *, title: str | None = None) -> bool:
+    """Send to every configured channel (ntfy and/or Discord).
+
+    Returns True if at least one channel accepted the alert.
+    """
     settings = get_settings()
-    if not settings.ntfy_base_url or not settings.ntfy_topic:
-        logger.warning("ntfy not configured, dropping alert: %s", message)
+    ntfy_ready = bool(settings.ntfy_base_url and settings.ntfy_topic)
+    discord_url = settings.discord_webhook_url
+    if not ntfy_ready and not discord_url:
+        logger.warning("no alert channel configured, dropping alert: %s", message)
         return False
 
-    headers = {}
-    if settings.ntfy_token:
-        headers["Authorization"] = f"Bearer {settings.ntfy_token}"
-    if title:
-        headers["Title"] = title
-
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            response = await client.post(
-                f"{settings.ntfy_base_url.rstrip('/')}/{settings.ntfy_topic}",
-                content=bounded_message(message),
-                headers=headers,
-            )
-            response.raise_for_status()
-            return True
-    except httpx.HTTPError:
-        logger.exception("ntfy alert failed to send")
-        return False
+    delivered = False
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        if ntfy_ready:
+            headers = {}
+            if settings.ntfy_token:
+                headers["Authorization"] = f"Bearer {settings.ntfy_token}"
+            if title:
+                headers["Title"] = title
+            try:
+                response = await client.post(
+                    f"{settings.ntfy_base_url.rstrip('/')}/{settings.ntfy_topic}",
+                    content=bounded_message(message),
+                    headers=headers,
+                )
+                response.raise_for_status()
+                delivered = True
+            except httpx.HTTPError:
+                logger.exception("ntfy alert failed to send")
+        if discord_url:
+            text = (f"**{title}**\n" if title else "") + message
+            payload = {
+                # Discord caps content at 2000 characters.
+                "content": bounded_message(text, limit=1900).decode("utf-8"),
+                "allowed_mentions": {"parse": []},
+            }
+            try:
+                response = await client.post(discord_url, json=payload)
+                response.raise_for_status()
+                delivered = True
+            except httpx.HTTPError as exc:
+                # Not logger.exception: httpx error text includes the request
+                # URL, and the webhook URL is itself a secret.
+                logger.warning("discord alert failed to send: %s", type(exc).__name__)
+    return delivered
