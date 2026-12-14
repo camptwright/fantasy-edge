@@ -52,6 +52,22 @@ def test_daily_compression_is_lossless_bounded_and_allowlisted(tmp_path):
     assert nested.exists(), "only direct files of an allowlisted directory"
 
 
+def test_research_reports_keep_their_newest_file_plain(tmp_path):
+    reports = tmp_path / "nba-prop-forecasts-v2" / "reports"
+    older = _write(reports / "20261001T000000.json", {"n": 1}, age_days=5)
+    newest = _write(reports / "20261002T000000.json", {"n": 2}, age_days=4)
+    pointer = _write(reports / "_latest.json", {"n": 2}, age_days=4)
+    identity = _write(tmp_path / "nba-prop-forecasts-v2" / "forecasts" / "abc.json", {"id": "abc"}, age_days=9)
+
+    result = raw_retention.compress_daily(root=tmp_path)
+
+    assert result["compressed"] == 1
+    assert not older.exists() and archive_io.read_json(older) == {"n": 1}
+    # Plain-glob "latest report" readers still find the newest one.
+    assert sorted(reports.glob("*.json")) == [newest, pointer]
+    assert identity.exists(), "forecast identity records stay plain"
+
+
 def test_compression_respects_the_byte_budget(tmp_path):
     for day in (1, 2, 3):
         _write(tmp_path / "forecasts" / f"2026100{day}T000000.json", {"x": "y" * 1000}, age_days=10 - day)

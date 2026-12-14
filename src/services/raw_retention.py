@@ -71,6 +71,14 @@ async def plan(db,*,now=None,days=90,max_files=500,max_bytes=256*1024*1024):
 COMPRESSIBLE=('result-observations','roster-evidence','grading','grading/deltas','forecasts','mlb_availability',
     'espn_injuries','aggregate-props','fantasy-scoring-source','college-player-lab',
     'fantasy-prospective/reports','sleeper-season-projections')
+# Research report snapshots (~13 GB/week uncompressed as of 2026-12-14, gzip
+# 5-12x). Some readers still find "the latest report" with a plain
+# `glob('*.json')`, so the newest file in each of these directories always
+# stays uncompressed even when it is more than a day old.
+KEEP_NEWEST=('nba-prop-forecasts-v2/reports','fantasy-specialist-prospective/reports',
+    'college-player-prospective/reports','served-decision-forecasts/reports',
+    'nfl-player-prospective/reports')
+COMPRESSIBLE+=KEEP_NEWEST
 
 
 def compress_daily(*,now=None,min_age=timedelta(days=1),max_bytes=2*1024**3,root=None):
@@ -80,9 +88,12 @@ def compress_daily(*,now=None,min_age=timedelta(days=1),max_bytes=2*1024**3,root
     for name in COMPRESSIBLE:
         directory=base/name
         if directory.is_symlink() or not directory.is_dir():continue
-        for path in directory.glob('*.json'):
-            # `_latest.json` is a mutable pointer, not history: never compress it.
-            if path.is_symlink() or not path.is_file() or path.name.startswith('_'):continue
+        # `_latest.json` is a mutable pointer, not history: never compress it.
+        paths=sorted(p for p in directory.glob('*.json') if not p.name.startswith('_'))
+        if name in KEEP_NEWEST:
+            paths=paths[:-1]
+        for path in paths:
+            if path.is_symlink() or not path.is_file():continue
             info=path.stat()
             if info.st_mtime<(now-min_age).timestamp():candidates.append((info.st_mtime,info.st_size,path,directory))
     candidates.sort()
