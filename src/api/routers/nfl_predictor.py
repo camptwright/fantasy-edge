@@ -56,6 +56,13 @@ async def college_players(compact: bool = False, team: str | None = Query(defaul
     return {**await run_in_threadpool(read),'prospective':await run_in_threadpool(prospective)}
 
 
+@router.get('/experiments/td-scorers')
+async def td_scorers():
+    """Anytime-TD scorer lab: latest board and prospective record (research only)."""
+    from src.services.td_scorer_lab import latest
+    return await run_in_threadpool(latest)
+
+
 @router.get('/experiments/nfl-predictor/governance')
 async def nfl_governance(db: AsyncSession = Depends(get_db)):
     """Expose only the current artifact's durable review, never a stale winner."""

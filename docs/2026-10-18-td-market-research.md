@@ -85,3 +85,9 @@ The observed scoring rate was 0.191.
 - **Blending in the market** still doesn't help: +0.002 at 25% weight.
 - **Decision unchanged:** no change; rerun after each week and decide at
   weeks 9-10.
+
+## Decision 2026-12-14 (weeks 6-14)
+
+Market alone still does not beat v2 significantly, but blending them does,
+and per position more so. Built as the anytime-TD scorer lab, with its own
+prospective record: `2026-12-14-td-scorer-lab.md`.
