@@ -77,16 +77,19 @@ def test_nearest_week_serves_only_the_earliest_scheduled_week():
     assert [g.id for g in nearest_week(games)] == [2, 3] and nearest_week([]) == []
 
 
-def test_blend_is_half_provider_half_v2_and_never_revives_a_zero():
+def test_blend_weights_v2_by_position_and_never_revives_a_zero():
     from src.services.fantasy_decision_models import blend_engine_v2
-    players = [{'weekly_points': 10.0, 'engine_v2': {'status': 'research', 'week_points': 14.0}},
-               {'weekly_points': 0.0, 'engine_v2': {'status': 'research', 'week_points': 9.0}},
-               {'weekly_points': 8.0, 'engine_v2': {'status': 'research_partial_scoring', 'week_points': 9.0}},
-               {'weekly_points': 6.0, 'engine_v2': {'status': 'position_not_modeled'}},
-               {'weekly_points': None, 'engine_v2': {'status': 'research', 'week_points': 9.0}}]
+    ok = {'status': 'research', 'week_points': 14.0}
+    players = [{'position': 'WR', 'weekly_points': 10.0, 'engine_v2': ok},
+               {'position': 'RB', 'weekly_points': 10.0, 'engine_v2': ok},
+               {'position': 'WR', 'weekly_points': 0.0, 'engine_v2': ok},
+               {'position': 'TE', 'weekly_points': 8.0, 'engine_v2': {'status': 'research_partial_scoring', 'week_points': 9.0}},
+               {'position': 'K', 'weekly_points': 6.0, 'engine_v2': ok},
+               {'position': 'QB', 'weekly_points': None, 'engine_v2': ok}]
     blend_engine_v2(players)
-    assert [p['weekly_points'] for p in players] == [12.0, 0.0, 8.0, 6.0, None]
-    assert [p['projection_source'] for p in players] == ['blend_provider_engine_v2'] + ['provider'] * 4
+    assert [p['weekly_points'] for p in players] == [13.0, 12.0, 0.0, 8.0, 6.0, None]
+    assert [p['projection_source'] for p in players] == ['blend_provider_engine_v2'] * 2 + ['provider'] * 4
+    assert [p.get('engine_v2_weight') for p in players[:3]] == [0.75, 0.5, None]
     assert players[0]['provider_points'] == 10.0
 
 

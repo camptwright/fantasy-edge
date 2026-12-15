@@ -211,15 +211,20 @@ def engine_research(players,resolved,checkpoint,league,week,now,key='engine'):
             'conditional_on_playing':True,'serving_promoted':False}
 
 
-V2_WEIGHT=0.5
+# Engine v2's share of each decision projection, by position. Owner decisions:
+# 2026-10-15 half/half everywhere; 2026-12-15 "move toward v2" after 9 graded
+# weeks. QB/WR/TE improved with more v2 on the starter pool; RB did not, so RB
+# stays at half (docs/2026-12-15-v2-weight-shift.md).
+V2_WEIGHTS={'QB':0.75,'RB':0.5,'WR':0.75,'TE':0.75}
 
 
 def blend_engine_v2(players):
-    """Owner decision 2026-10-15: projections are 50/50 provider + engine v2 points.
+    """Decision projections are provider + engine v2 points, mixed by V2_WEIGHTS.
 
-    The fixed half-weight blend was the best measured on frozen 2026 Weeks 2-5
-    (docs/2026-10-15-engine-v2-plan.md), though v2 failed its registered 2022
-    test. Blends only when the provider projects a positive total (a zero is
+    The half-weight blend (2026-10-15) was the best measured on frozen 2026
+    Weeks 2-5 (docs/2026-10-15-engine-v2-plan.md), though v2 failed its
+    registered 2022 test; the 2026-12-15 weights come from its prospective
+    record. Blends only when the provider projects a positive total (a zero is
     usually out or a bye; v2 is conditional on playing) and v2 scores every
     category of the player's rules. K, DEF and unprojected players keep the
     provider value. `provider_points` keeps the provider's own number.
@@ -228,9 +233,12 @@ def blend_engine_v2(players):
         provider,engine=p['weekly_points'],p.get('engine_v2') or {}
         p['provider_points']=provider
         p['projection_source']='provider'
-        if finite(provider) and provider>0 and engine.get('status')=='research' and finite(engine.get('week_points')):
-            p['weekly_points']=round((1-V2_WEIGHT)*provider+V2_WEIGHT*engine['week_points'],2)
+        weight=V2_WEIGHTS.get(p.get('position'))
+        if (weight is not None and finite(provider) and provider>0 and engine.get('status')=='research'
+                and finite(engine.get('week_points'))):
+            p['weekly_points']=round((1-weight)*provider+weight*engine['week_points'],2)
             p['projection_source']='blend_provider_engine_v2'
+            p['engine_v2_weight']=weight
 
 
 def starter_demand(roster_positions, teams):
@@ -519,7 +527,7 @@ async def build(db, league_id, *, include_catalog=False, catalog_offset=0, catal
         'model_version':'fantasy_decisions_v6','recipe_version':prospective_version(),
         'serving_replaced':False,'scoring_settings':league.scoring_settings,
         'never_drop':sorted(never_drop),'drop_protection':keep,
-        'projection_blend':{'engine_v2_weight':V2_WEIGHT,'engine_v2_version':(v2_checkpoint or {}).get('engine_version'),
+        'projection_blend':{'engine_v2_weights':V2_WEIGHTS,'engine_v2_version':(v2_checkpoint or {}).get('engine_version'),
             'engine_v2_generated_at':(v2_checkpoint or {}).get('generated_at'),
             'blended_players':sum(p['projection_source']=='blend_provider_engine_v2' for p in players)},
         'scoring_contract_hash':scoring_hash(league.scoring_settings,official_rules),

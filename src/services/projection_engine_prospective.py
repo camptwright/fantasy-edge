@@ -277,8 +277,9 @@ def position_weight_candidate(rows: list[dict]) -> dict:
 
 
 def production_blend(rows: list[dict]) -> dict:
-    blended = blend_rows(rows)
-    return {"members": ["sleeper", "engine_v2"], "weight": 0.5, "all_paired": summarize(blended),
+    from src.services.fantasy_decision_models import V2_WEIGHTS
+    blended = blend_rows(rows, V2_WEIGHTS)
+    return {"members": ["sleeper", "engine_v2"], "weight": V2_WEIGHTS, "all_paired": summarize(blended),
             "promotion": promotion_check(blended), **evidence_breakdown(blended),
             "position_weights": position_weight_candidate(rows)}
 

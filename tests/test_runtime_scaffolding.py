@@ -27,7 +27,7 @@ def test_celery_schedule_covers_every_ingestion_source():
         "fantasy.projection_engine_research",
         "fantasy.projection_engine_v2",
         "fantasy.raw_retention_report",
-        "fantasy.compress_raw_archive",
+        "fantasy.compress_raw_archive", "fantasy.td_scorer_lab",
         "fantasy.archive_rosters",
         "fantasy.sync_fantasy_market",
         "fantasy.archive_event_weather",
