@@ -5,6 +5,7 @@ from datetime import datetime,timedelta
 from pathlib import Path
 from uuid import UUID
 from sqlalchemy import select,text
+from sqlalchemy.orm import aliased
 from config.settings import get_settings
 from src.models.base import utcnow
 from src.models.facts import Game,PlayerPropLine,TeamMarketLine
@@ -74,7 +75,13 @@ async def close(db):
         imported=await import_archives(db,root/folder,kind=kind,limit=1000)
         if not imported['complete']:return {'status':'historical_import_pending','actionable':False,**imported}
     await db.execute(text('SELECT pg_advisory_xact_lock(78241906)'))
-    async for record in payloads(db,'shadow_entries'):
+    # Immutable closes are already complete; exclude them in SQL before JSON
+    # decoding/digest verification. Pending entries are retried every run, so
+    # late quotes and corrected games remain eligible rather than cursor-skipped.
+    closed=aliased(ForecastArchive)
+    already_closed=select(closed.digest).where(closed.kind=='shadow_closes',
+        closed.payload['entry_id'].as_string()==ForecastArchive.payload['id'].as_string()).exists()
+    async for record in payloads(db,'shadow_entries',criteria=(~already_closed,)):
         t=record['terms']
         game=await db.get(Game,UUID(t['game_id']))
         if not game or not game.game_time or game.game_time>now:continue

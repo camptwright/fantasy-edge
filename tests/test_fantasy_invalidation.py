@@ -88,7 +88,7 @@ async def test_truncate_always_invalidates(db):
     assert await revision(db) > before
 
 
-async def test_league_json_and_freshness_changes_invalidate(db):
+async def test_league_json_and_backdated_freshness_changes_invalidate(db):
     league = SleeperLeague(league_id='nfl-test', sport='nfl', name='test', season='2026',
         status='in_season', roster_positions=['QB'], settings={}, scoring_settings={}, raw={})
     db.add(league)
@@ -99,7 +99,7 @@ async def test_league_json_and_freshness_changes_invalidate(db):
     await db.flush()
     before = await revision(db)
     snapshot.payload = {'a': 2}
-    roster.synced_at = roster.synced_at + timedelta(seconds=1)
+    roster.synced_at = roster.synced_at - timedelta(seconds=1)
     await db.flush()
     assert await revision(db) >= before + 2
     before = await revision(db)

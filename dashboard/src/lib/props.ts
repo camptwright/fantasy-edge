@@ -9,7 +9,13 @@ export type PropRow = {
   best_over: { book: string; price: number } | null; best_under: { book: string; price: number } | null;
   ev_over: number | null; ev_under: number | null; other_lines: number[];
   hit: { l5: Rate; l10: Rate; season: Rate; vs_opponent: Rate; average_l10: number | null; last5: number[] };
-  engine: { projection: number; over_probability: number; minutes?: number } | null; dvp: { rank: number; teams: number } | null;
+  engine: { projection: number; over_probability: number; minutes?: number;
+    availability?: { status: string; reported_at?: string; observed_at?: string; source?: string };
+    hold_for_availability?: boolean; conditional_on_playing?: boolean;
+    model_identity?: { version: string };
+    minutes_scenarios?: { scenario: string; minutes: number; projection: number; over_probability: number | null; assumption: string }[];
+    role_evidence?: { observed_historical_starts?: number; games?: number };
+  } | null; dvp: { rank: number; teams: number } | null;
   offers: Offer[]; last_seen: string; score: number;
 };
 export type TrackerSummary = { tracked: number; graded: number; wins: number; units: number; roi: number | null;

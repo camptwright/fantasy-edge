@@ -10,6 +10,7 @@ from src.models.facts import Game
 from src.models.sleeper import SleeperLeague, SleeperLeagueSnapshot, SleeperRoster
 from src.services.forecast_evidence import digest
 from src.services.fantasy_score_history import scoring_hash
+from src.services.availability_status import confirmed_absent, normalize_status
 
 KIND = 'fantasy_decision'
 POSITIONS = {'FLEX': {'RB', 'WR', 'TE'}, 'SUPER_FLEX': {'QB', 'RB', 'WR', 'TE'},
@@ -39,11 +40,12 @@ def request_key(league_id, request_id):
     return digest({'league_id': league_id, 'request_id': str(uuid.UUID(str(request_id)))})
 
 
-def freeze(data, league, request, games, *, now):
+def freeze(data, league, request, games, *, now, capture_alternatives=True):
     """Validate against the current checkpoint, rather than browser-supplied scores."""
     if data.get('status') != 'candidate' or data.get('coverage', {}).get('stale_inputs', True):
         raise InvalidDecision('Current league projections are unavailable; refresh first.')
-    if data.get('league_id') != league.league_id or data.get('generated_at') != request['generated_at']:
+    if (data.get('league_id') != league.league_id or stamp(data.get('generated_at')) is None or
+            stamp(data.get('generated_at')) != stamp(request['generated_at'])):
         raise InvalidDecision('The league snapshot changed; refresh before saving.')
     captured = stamp(data.get('generated_at'))
     if captured is None or not timedelta(0) <= now-captured <= timedelta(minutes=10):
@@ -118,12 +120,76 @@ def freeze(data, league, request, games, *, now):
             'prediction_source': p.get('decision_source', p.get('weekly_evidence', {}).get('source', 'unknown')),
             'ros_points': p.get('ros', {}).get('full_ros_value') if finite(p.get('ros', {}).get('full_ros_value')) else None,
             'injury_status': p.get('injury_status')})
-    return {'schema_version': 1, 'id': request_key(league.league_id, request['request_id']),
+    record = {'schema_version': 2, 'id': request_key(league.league_id, request['request_id']),
         'request_id': str(request['request_id']), 'request_hash': digest(request), 'league_id': league.league_id,
         'action': action, 'note': request.get('note', ''), 'season': int(league.season), 'week': data['week'],
         'captured_at': now.isoformat(), 'checkpoint_generated_at': data['generated_at'],
         'model_version': data.get('recipe_version'), 'scoring_contract': contract, 'scoring_hash': contract_hash,
         'participants': participants, 'scope': 'personal_choices_not_platform_transactions_or_causal_trade_results'}
+    if capture_alternatives:
+        record['alternatives'] = freeze_alternatives(record, data, league, request, games, now=now)
+    return record
+
+
+def freeze_alternatives(record, data, league, request, games, *, now):
+    """Only choices eligible at capture; never reconstruct a historical bench later."""
+    alternatives = []
+    chosen = {p['player_id'] for p in record['participants']}
+    mine = next(r for r in data['rosters'] if r.get('is_mine') is True)
+    own = set(map(str, mine.get('player_ids', [])))
+    for p in data.get('players', []):
+        pid = str(p['player_id'])
+        if (pid in chosen or p.get('game_availability', {}).get('hold_recommendation') or
+                confirmed_absent(p.get('injury_status')) or normalize_status(p.get('injury_status')) == 'DOUBTFUL'):
+            continue
+        if record['action'] == 'start':
+            if pid not in own: continue
+            options = [(i, {**request, 'player_ids': [pid if j == i else old for j, old in enumerate(request['player_ids'])]})
+                       for i in range(len(request['player_ids']))]
+        elif record['action'] == 'pickup':
+            options = [(0, {**request, 'player_ids': [pid, request['player_ids'][1]]})]
+        else:
+            continue
+        for index, probe in options:
+            try:
+                frozen = freeze(data, league, probe, games, now=now, capture_alternatives=False)
+            except InvalidDecision:
+                continue
+            replacement = {**frozen['participants'][index], 'role': 'alternative'}
+            original = record['participants'][index]
+            alternatives.append({'replaces_player_id': original['player_id'], 'slot': original.get('slot'),
+                'candidate': replacement, 'expected_gain': round(replacement['prediction']-original['prediction'], 3),
+                'eligibility': 'verified_at_capture_under_recorded_roster_game_and_scoring_checks'})
+    if record['action'] == 'pickup':
+        alternatives.append({'replaces_player_id': record['participants'][0]['player_id'], 'slot': None,
+            'candidate': {**record['participants'][1], 'role': 'retain_instead_of_pickup'},
+            'expected_gain': record['participants'][1]['prediction']-record['participants'][0]['prediction'],
+            'eligibility': 'already_owned_at_capture'})
+    return sorted(alternatives, key=lambda a: (-a['expected_gain'], a['candidate']['player_id'], a['replaces_player_id']))[:40]
+
+
+def decision_impact(record, outcomes, alternative_outcomes):
+    if record.get('schema_version', 1) < 2:
+        return {'status': 'alternatives_not_frozen', 'comparisons': [], 'max_single_swap_regret': None}
+    if record['action'] == 'trade':
+        return {'status': 'transaction_player_scores_only', 'comparisons': [], 'max_single_swap_regret': None,
+                'note': 'Player scores do not identify the causal benefit of a trade.'}
+    by_id = {r['player_id']: r for r in outcomes}
+    comparisons = []
+    for frozen, result in zip(record.get('alternatives', []), alternative_outcomes):
+        chosen = by_id.get(frozen['replaces_player_id'], {})
+        if chosen.get('status') != 'graded' or result.get('status') != 'graded': continue
+        delta = round(result['actual']-chosen['actual'], 3)
+        comparisons.append({'chosen_player_id': frozen['replaces_player_id'],
+            'alternative_player_id': frozen['candidate']['player_id'], 'alternative_name': frozen['candidate']['name'],
+            'slot': frozen['slot'], 'expected_alternative_gain': frozen['expected_gain'],
+            'actual_alternative_gain': delta, 'realized_single_swap_regret': max(0, delta)})
+    return {'status': 'compared_frozen_alternatives' if comparisons else 'awaiting_comparable_final_results',
+        'comparisons': comparisons, 'frozen_alternative_count': len(record.get('alternatives', [])),
+        'graded_comparison_count': len(comparisons),
+        'max_single_swap_regret': max((c['realized_single_swap_regret'] for c in comparisons), default=None),
+        'scope': 'bounded_frozen_alternatives_independent_single_swaps_not_additive_or_causal_transaction_value',
+        'note': 'This measures realized score differences, not what was knowable before kickoff or what a transaction caused.'}
 
 
 def grade_participant(record, participant, game, result, *, now):
@@ -195,6 +261,7 @@ async def history(db, league_id, *, limit=50, now=None):
     if not rows:
         return []
     game_ids = {p['game_id'] for row in rows for p in row.payload['participants']}
+    game_ids |= {a['candidate']['game_id'] for row in rows for a in row.payload.get('alternatives', [])}
     games = {str(g.id): g for g in (await db.scalars(select(Game).where(Game.id.in_([uuid.UUID(gid) for gid in game_ids])))).all()}
     results = {}
     out = []
@@ -203,6 +270,8 @@ async def history(db, league_id, *, limit=50, now=None):
         week = record['week']
         if week not in results:
             results[week] = await db.get(SleeperLeagueSnapshot, (league_id, week, 'scored_history'))
-        out.append({**record, 'outcomes': [grade_participant(record, p, games.get(p['game_id']), results[week], now=now)
-                                          for p in record['participants']]})
+        outcomes = [grade_participant(record, p, games.get(p['game_id']), results[week], now=now) for p in record['participants']]
+        alternatives = [grade_participant(record, a['candidate'], games.get(a['candidate']['game_id']), results[week], now=now)
+                        for a in record.get('alternatives', [])]
+        out.append({**record, 'outcomes': outcomes, 'impact': decision_impact(record, outcomes, alternatives)})
     return out

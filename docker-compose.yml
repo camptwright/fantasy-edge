@@ -91,7 +91,9 @@ services:
   worker:
     <<: *app
     # Concurrency 2 on a 4-core box leaves headroom for the API and Postgres.
-    command: ["celery", "-A", "src.scheduler.celery_app", "worker", "--loglevel=info", "--concurrency=2"]
+    # Recycle after completed tasks; never terminate a job for crossing the RSS
+    # threshold. Long-lived native allocations otherwise fill the container cap.
+    command: ["celery", "-A", "src.scheduler.celery_app", "worker", "--loglevel=info", "--concurrency=2", "--max-tasks-per-child=100", "--max-memory-per-child=512000"]
     mem_limit: 1536m
     depends_on:
       postgres: {condition: service_healthy}
@@ -103,6 +105,26 @@ services:
     # Isolate historical evaluation from ingestion and recycle its process.
     command: ["celery", "-A", "src.scheduler.celery_app", "worker", "--loglevel=info", "--concurrency=1", "-Q", "evaluation", "--max-tasks-per-child=1"]
     mem_limit: 1536m
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  freshness:
+    <<: *app
+    # Serving checkpoints must not wait behind historical evaluation.
+    command: ["celery", "-A", "src.scheduler.celery_app", "worker", "--loglevel=info", "--concurrency=1", "-Q", "freshness", "--hostname=freshness@%h", "--max-tasks-per-child=100"]
+    mem_limit: 1536m
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+
+  presentation:
+    <<: *app
+    # Expensive optional summaries have a separate replaceable deadline.
+    command: ["celery", "-A", "src.scheduler.celery_app", "worker", "--loglevel=info", "--concurrency=1", "-Q", "presentation", "--hostname=presentation@%h", "--max-tasks-per-child=100"]
+    mem_limit: 1024m
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

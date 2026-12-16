@@ -254,26 +254,30 @@ def fit_weights(rows: list[dict]) -> dict[str, float]:
 
 
 def position_weight_candidate(rows: list[dict]) -> dict:
-    """Research only: per-position blend weights, scored leave-one-week-out against the fixed 0.5 blend.
+    """Expanding-window research: fit earlier weeks, evaluate the next week.
 
-    Each held-out week is predicted with weights fitted on the other graded
-    weeks, so the comparison is out of sample. Early-season weights need a
-    season of weeks 1-4 captures (v2's capture began in week 6, 2026).
+    Corrected historical outcomes may arrive later; this is chronological
+    retrospective research until an actual pregame weight record is frozen.
     """
-    weeks = sorted({(r.get("season"), r["week"]) for r in rows}, key=str)
+    weeks = sorted({(r.get("season") or 0, r["week"]) for r in rows})
     if len(weeks) < 3:
         return {"status": f"needs_3_graded_weeks_has_{len(weeks)}", "serving_promoted": False}
-    held = []
-    for week in weeks:
-        train = [r for r in rows if (r.get("season"), r["week"]) != week]
-        test = [r for r in rows if (r.get("season"), r["week"]) == week]
-        fitted = blend_rows(test, fit_weights(train))
+    held, folds = [], []
+    for week in weeks[2:]:
+        train = [r for r in rows if (r.get("season") or 0, r["week"]) < week]
+        test = [r for r in rows if (r.get("season") or 0, r["week"]) == week]
+        weights = fit_weights(train)
+        fitted = blend_rows(test, weights)
+        folds.append({'test_season': week[0] or None, 'test_week': week[1],
+                      'training_weeks': [{'season': s or None, 'week': w} for s, w in weeks if (s, w) < week],
+                      'weights': weights, 'test_rows': len(test)})
         fixed = {(r["game_id"], r["player_id"], r["league_id"]): r for r in blend_rows(test)}
         held += [{**r, "sleeper": fixed[(r["game_id"], r["player_id"], r["league_id"])]["engine"],
                   "sleeper_error": fixed[(r["game_id"], r["player_id"], r["league_id"])]["engine_error"]} for r in fitted]
     return {"status": "research", "weights_all_weeks": fit_weights(rows),
-            "comparison": "leave_one_week_out_position_weights_vs_fixed_half",
-            "vs_fixed_half": summarize(held), "serving_promoted": False}
+            "comparison": "expanding_window_earlier_weeks_only_vs_fixed_half",
+            "evidence_type": "chronological_retrospective_corrected_history",
+            "folds": folds, "vs_fixed_half": summarize(held), "serving_promoted": False}
 
 
 def production_blend(rows: list[dict]) -> dict:

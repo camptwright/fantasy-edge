@@ -16,6 +16,23 @@ def test_history_is_bounded_and_legacy_shapes_recover():
     assert len(runtime.append_observation({'history': None}, {'at': 'new'})['history']) == 1
 
 
+def test_legacy_nested_publication_rings_are_compacted_without_losing_aggregates():
+    import json
+    observation = {'at': 'now', 'database': {'status': 'reachable'},
+        'queues': {'waiting': {'celery': 3}, 'publication': {
+            'events': [{'outcome': 'completed', 'runtime_seconds': 10}] * 288,
+            'jobs': [{'state': 'running'}], 'max_recent_wait_seconds': 42}}}
+    old = {'history': [observation] * 288}
+    result = runtime.append_observation(old, observation)
+    assert len(result['history']) == 288
+    assert len(result['latest']['queues']['publication']['events']) == 8
+    assert all('events' not in row['queues']['publication'] for row in result['history'])
+    assert result['history'][0]['queues']['publication']['max_recent_wait_seconds'] == 42
+    assert result['latest']['queues']['waiting'] == {'celery': 3}
+    assert len(json.dumps(result)) < len(json.dumps(old)) / 20
+    assert len(json.dumps(runtime.append_observation(result, observation))) == len(json.dumps(result))
+
+
 async def test_probes_redact_bad_upstream_and_check_readiness():
     def respond(request):
         if request.url.path == '/health/ready':
@@ -34,18 +51,21 @@ async def test_queue_buckets_are_read_only_and_clients_close(monkeypatch):
     pipe = AsyncMock()
     from unittest.mock import MagicMock
     pipe.llen = MagicMock()
-    pipe.execute.return_value = list(range(8))
+    pipe.lindex = MagicMock()
+    pipe.execute.return_value = list(range(16))
     pipe.__aenter__.return_value = pipe
     redis = AsyncMock()
     redis.pipeline = MagicMock(return_value=pipe)
     redis.__aenter__.return_value = redis
     monkeypatch.setattr(runtime.Redis, 'from_url', lambda *a, **kw: redis)
+    from src.services import publication_admission
+    monkeypatch.setattr(publication_admission,'metrics_snapshot',AsyncMock(return_value={'events':[]}))
     for _ in range(2):
         result = await runtime.queue_probe()
-        assert result['waiting'] == {'celery': 6, 'evaluation': 22}
+        assert result['waiting'] == {'celery': 6, 'evaluation': 22,'freshness':38,'presentation':54}
     assert redis.__aexit__.await_count == 2
     assert pipe.llen.call_args_list[1].args == ('celery\x06\x163',)
-    assert pipe.llen.call_count == 16
+    assert pipe.llen.call_count == 32
 
 
 async def test_real_observations_survive_distinct_event_loops(db, monkeypatch):

@@ -35,10 +35,18 @@ export function WorkspaceEngineWaivers({ overview }: { overview: Overview }) {
       <h2 className="text-lg font-semibold">Waiver guidance <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
       <p className="text-xs text-slate-400">{priority}{view.waiver_clear_days != null ? ` · dropped players clear in ${view.waiver_clear_days} days` : ""}</p>
     </div>
+    <nav aria-label="Waiver starting week" className="mb-3 flex gap-2">
+      {(["current", "next"] as const).map(start => <a key={start}
+        aria-current={(view.start_mode ?? "current") === start ? "page" : undefined}
+        className={`rounded-lg border px-3 py-2 text-xs ${(view.start_mode ?? "current") === start ? "border-emerald-500 text-emerald-300" : "border-slate-700 text-slate-400"}`}
+        href={`/workspace?view=fantasy&league=${encodeURIComponent(overview.league_id)}&tool=waivers&horizon=${weeks}&start=${start}`}>
+        {start === "current" ? "This week" : "Next week"}</a>)}
+    </nav>
+    <p className="mb-3 text-xs text-slate-400">{view.start_week != null ? `Planning from Week ${view.start_week}. ` : ""}{view.start_mode === "next" ? "Future-week research; current-week results are excluded. Missing future projections still block comparisons; specialist streaming requires a projection for the selected week." : "Includes the current fantasy week."}</p>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <nav aria-label="Waiver planning horizon" className="inline-flex gap-1 rounded-lg bg-slate-900 p-1">
         {[2, 3, 4].map(horizon => <a key={horizon} aria-current={weeks === horizon ? "page" : undefined}
-          href={`/workspace?view=fantasy&league=${encodeURIComponent(overview.league_id)}&tool=waivers&horizon=${horizon}`}
+          href={`/workspace?view=fantasy&league=${encodeURIComponent(overview.league_id)}&tool=waivers&horizon=${horizon}&start=${view.start_mode ?? "current"}`}
           className={`rounded-md px-3 py-2 text-xs ${weeks === horizon ? "bg-emerald-400 text-slate-950" : "text-slate-400 hover:text-white"}`}>
           {horizon} weeks</a>)}
       </nav>

@@ -66,7 +66,7 @@ def remote_probe():
 
 def targets(workspace):
     return (['-f', 'docker-compose.workspace.yml'], ('workspace-api', 'workspace-observer')) if workspace else (
-        [], ('api', 'worker', 'evaluation', 'beat'))
+        [], ('api', 'worker', 'evaluation', 'beat', 'freshness', 'presentation'))
 
 
 def main():

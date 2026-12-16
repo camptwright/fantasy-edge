@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { snapshotRemainingMs } from "@/lib/workspace";
+import { navigationPending } from "@/lib/navigation-guard";
 
 /** Retry delays after an expiry when the server has not produced a newer snapshot yet. */
 export const RETRY_MS = [3000, 10000, 30000, 60000];
@@ -23,6 +24,8 @@ export function SnapshotWindow({ expiresAt, children }: { expiresAt: string | nu
     const reload = () => {
       if (document.visibilityState === "hidden") return;
       setStale(true);
+      // Do not let a background refresh interrupt an intentional navigation.
+      if (navigationPending()) {timer = setTimeout(reload, 1000); return;}
       startTransition(() => router.refresh());
       // Same expiresAt after the refresh means no newer snapshot yet: back off and try again.
       timer = setTimeout(() => setAttempt(a => a + 1), RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
@@ -48,7 +51,7 @@ export function SnapshotWindow({ expiresAt, children }: { expiresAt: string | nu
 export function SnapshotRetry({ everyMs = 15000 }: { everyMs?: number }) {
   const router = useRouter();
   useEffect(() => {
-    const timer = setInterval(() => { if (document.visibilityState !== "hidden") router.refresh(); }, everyMs);
+    const timer = setInterval(() => { if (document.visibilityState !== "hidden" && !navigationPending()) router.refresh(); }, everyMs);
     return () => clearInterval(timer);
   }, [router, everyMs]);
   return <p className="mt-3 text-xs text-slate-500">Checking again automatically…</p>;

@@ -32,6 +32,16 @@ function Detail({ row }: { row: PropRow }) {
       <p className="mt-1 text-slate-400">Over hit rate: L5 {rate(row.hit.l5)} · L10 {rate(row.hit.l10)} · season {rate(row.hit.season)}{row.opponent ? ` · vs ${row.opponent} ${rate(row.hit.vs_opponent)}` : ""}</p>
       {row.dvp && <p className="mt-1 text-slate-400">{row.opponent} rank {row.dvp.rank} of {row.dvp.teams} allowing {statLabel(row.stat).toLowerCase()} to {row.position}s (1 = most).</p>}
       {row.engine && <p className="mt-1 text-slate-400">Engine projection {row.engine.projection}{row.engine.minutes != null ? ` in ${row.engine.minutes} min` : ""} · {percent(row.engine.over_probability)} over <span className="text-sky-300">(research)</span></p>}
+      {row.engine?.availability && <div className="mt-2 space-y-1 text-slate-400">
+        <p className={row.engine.hold_for_availability ? "text-amber-200" : ""}>Official availability: {row.engine.availability.status.replaceAll("_", " ")}{row.engine.hold_for_availability ? " · hold for availability" : ""}.</p>
+        <p>{row.engine.availability.reported_at ? `Reported ${when(row.engine.availability.reported_at)}. ` : "No dated player designation. "}A missing report does not confirm availability. Projection is conditional on playing.</p>
+        {row.engine.availability.source && <a href={row.engine.availability.source} target="_blank" rel="noreferrer" className="text-sky-300 underline">Official report</a>}
+        {!!row.engine.minutes_scenarios?.length && <details className="mt-2"><summary className="cursor-pointer text-slate-300">Minutes sensitivity</summary>
+          <table className="mt-1 w-full tabular-nums"><thead><tr><th className="text-left font-normal">Assumption</th><th className="text-right font-normal">Min</th><th className="text-right font-normal">Projection</th><th className="text-right font-normal">Over</th></tr></thead><tbody>{row.engine.minutes_scenarios.map(s => <tr key={s.scenario}><td>{s.scenario.replaceAll("_", " ")}</td><td className="text-right">{s.minutes.toFixed(1)}</td><td className="text-right">{s.projection.toFixed(1)}</td><td className="text-right">{percent(s.over_probability)}</td></tr>)}</tbody></table>
+          <p className="mt-1">Constant per-minute rate scenarios; no fitted injury-return or role-change probabilities. Book settlement rules remain unverified.</p>
+          {row.engine.model_identity && <p className="mt-1 break-all text-[10px] text-slate-500">Model {row.engine.model_identity.version}</p>}
+        </details>}
+      </div>}
     </div>
   </div>;
 }
@@ -57,7 +67,7 @@ export function PropBoard({ board }: { board: Board }) {
       <label className="flex min-h-10 items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={valueOnly} onChange={e => setValueOnly(e.target.checked)} className="h-4 w-4" />+EV only</label>
     </div>
     <p className="mt-2 text-xs text-slate-500">{rows.length} props · fair = no-vig average of every book at the main line · EV at the best price</p>
-    {!rows.length ? <p role="status" className="mt-3 rounded-xl border border-slate-800 p-4 text-sm text-slate-400">{board.rows.length ? "No props match these filters." : board.sport === "nba" ? "No upcoming NBA props are posted yet. Books post them the day before tip-off; this board refreshes every 10 minutes." : "No upcoming props are posted yet. Books post most NFL props midweek; this board refreshes every 10 minutes."}</p> :
+    {!rows.length ? <p role="status" className="mt-3 rounded-xl border border-slate-800 p-4 text-sm text-slate-400">{board.rows.length ? "No props match these filters." : "No eligible upcoming props in the collected feeds. Collection windows, provider quotas, or missing verification can limit coverage; check provider status in Settings."}</p> :
     <ul className="mt-3 space-y-2">{rows.slice(0, shown).map(r => {
       const side = bestSide(r);
       const l10 = sideRate(r.hit.l10, side);
@@ -65,7 +75,8 @@ export function PropBoard({ board }: { board: Board }) {
         <button type="button" aria-expanded={open === r.key} onClick={() => setOpen(open === r.key ? null : r.key)}
           className="grid w-full grid-cols-[1fr_auto] items-center gap-3 p-3 text-left text-sm md:grid-cols-[minmax(10rem,1.4fr)_minmax(7rem,0.8fr)_repeat(2,minmax(7.5rem,1fr))_minmax(6rem,0.7fr)]">
           <span className="min-w-0"><span className="block truncate font-medium">{r.player}</span>
-            <span className="block truncate text-[11px] text-slate-500">{r.position} · {r.team ?? "?"} vs {r.opponent ?? "?"} · {when(r.game_time)}</span></span>
+            <span className="block truncate text-[11px] text-slate-500">{r.position} · {r.team ?? "?"} vs {r.opponent ?? "?"} · {when(r.game_time)}</span>
+            {r.engine?.hold_for_availability && <span className="block text-[11px] text-amber-200">Availability hold · conditional research only</span>}</span>
           <span className="text-right md:text-left"><span className="block font-medium">{statLabel(r.stat)} {r.line}</span>
             <span className="block text-[11px] text-slate-500">{r.books} book{r.books === 1 ? "" : "s"}{r.other_lines.length ? ` · alt ${r.other_lines.join(", ")}` : ""}</span></span>
           <span className="col-span-2 grid grid-cols-2 gap-2 md:col-span-2"><Side row={r} side="over" /><Side row={r} side="under" /></span>

@@ -32,6 +32,8 @@ function loadComponent(path, overrides={}) {
     if (id === './WorkspaceLateSwap') return loadComponent('src/components/WorkspaceLateSwap.tsx', overrides);
     if (id === './WorkspaceDynastyControls') return loadComponent('src/components/WorkspaceDynastyControls.tsx', overrides);
     if (id === './WorkspaceRoleChanges') return loadComponent('src/components/WorkspaceRoleChanges.tsx', overrides);
+    if (id === './NeverDropToggle' || id === '@/components/NeverDropToggle') return loadComponent('src/components/NeverDropToggle.tsx', overrides);
+    if (id === '@/components/WorkspaceServedEvidence') return loadComponent('src/components/WorkspaceServedEvidence.tsx', overrides);
     return require(id);
   }});
   return target.exports;
@@ -127,6 +129,7 @@ test('lineup review distinguishes reassignment from addition and avoids mismatch
 
 function enginePlayer(id, extra={}) {
   return {player_id:id,name:id,position:'WR',team:'KC',points:null,source:'unknown',locked:false,injury_status:null,
+    never_drop:false,engine_v2_status:'not_captured',engine_v2_week_points:null,provider_week_points:null,
     identity_status:'exact',ownership:'your_roster',roster_names:[],engine_status:'research',engine_week_points:10,
     engine_ros_points:50,engine_ros_games:5,engine_ros_lined_games:1,engine_generated_at:'2026-10-12T00:00:00Z',
     engine_weeks:[{week:6,points:10,environment:'market_line'},{week:8,points:12,environment:'team_average_no_line'}],
@@ -141,7 +144,7 @@ test('roster outlook shows byes and unmodeled players as missing, never zero',()
     roster_players:[enginePlayer('A'),kicker],comparison_players:[enginePlayer('A')]}}));
   assert.match(html,/W6.*W7.*W8/s);
   assert.match(html,/12\.0/);
-  assert.match(html,/K\/DEF not modeled/);
+  assert.match(html,/Specialist history incomplete/);
   assert.doesNotMatch(html,/>0\.0</);
   assert.match(html,/team-average environment/);
 });
@@ -154,13 +157,37 @@ test('player profile never substitutes a missing player and labels engine resear
     outcomes:{player_ranges:{A:{density:Array(27).fill(1/27),mean:10,p10:3,p50:9,p90:19,boom_probability:.1,bust_probability:.3,basis:'provider'}}}};
   assert.match(renderToStaticMarkup(React.createElement(WorkspacePlayerProfile,{overview,playerId:'missing'})),/not in this snapshot/);
   const html=renderToStaticMarkup(React.createElement(WorkspacePlayerProfile,{overview,playerId:'A'}));
-  assert.match(html,/Engine rest of season/);
+  assert.match(html,/Engine v1 rest of season/);
   assert.match(html,/5 games · 1 with market lines/);
   assert.match(html,/Research · if playing/);
   assert.match(html,/21\.5/);
   assert.match(html,/Projected/);
   assert.match(html,/Boom ≥20/);
   assert.match(html,/<svg[^>]*role="img"/);
+});
+
+test('specialist outlook uses separately labelled existing research and preserves unknown kickoffs',()=>{
+  const lib=loadComponent('src/lib/workspace.ts');
+  const {WorkspaceOutlook}=loadComponent('src/components/WorkspaceOutlook.tsx',{'@/lib/workspace':lib});
+  const kicker=enginePlayer('K1',{position:'K',engine_status:'position_not_modeled',engine_weeks:[],engine_ros_points:null,
+    specialist_ros_research:{status:'research_candidate',points:8.5,games:7,remaining_games:2,conditional_ros_points:17,
+      weeks:[{week:8,points:8.5,kickoff:null,game_id:'g1'},{week:10,points:8.5,kickoff:'2026-11-15T18:00:00Z',game_id:'g2'}]}});
+  const html=renderToStaticMarkup(React.createElement(WorkspaceOutlook,{overview:{league_id:'a',week:8,roster_players:[kicker],comparison_players:[]}}));
+  assert.match(html,/Specialist history research/);assert.match(html,/7 observed games/);
+  assert.match(html,/8\.5/);assert.match(html,/kickoff pending/);assert.match(html,/not promoted engine forecasts/);
+  assert.match(html,/17\.0/);assert.doesNotMatch(html,/>0\.0</);
+});
+
+test('matchup card shows source-bound aggregate coverage without a full player catalog',()=>{
+  const lib=loadComponent('src/lib/workspace.ts');
+  const {WorkspaceMatchup}=loadComponent('src/components/WorkspaceMatchup.tsx',{'@/lib/workspace':lib,'./WorkspaceMatchupBoard':{WorkspaceMatchupBoard:()=>null}});
+  const html=renderToStaticMarkup(React.createElement(WorkspaceMatchup,{overview:{league_id:'L',roster_players:[],comparison_players:[],
+    matchup:{mine:{name:'Mine',recorded_points:0,provider_subtotal:120,provider_covered:8,provider_slots:9,
+      engine_offense_points:110,engine_offense_covered:7,engine_offense_slots:7,starters:[],
+      empty_slot_options:[{slot:'DEF',candidates:[{player_id:'CIN',name:'Cincinnati',points:8}]}]},opponent:null},
+    outcomes:{status:'withheld',reason:'starter_blockers',blockers:['Your DEF slot is empty']},lineup_changes:{status:'withheld'}}}));
+  assert.match(html,/Engine offense \(7\/7\)/);assert.match(html,/110\.0/);assert.match(html,/Provider snapshot \(8\/9\)/);
+  assert.match(html,/Your DEF slot is empty/);assert.match(html,/Cincinnati/);assert.match(html,/Nothing is changed automatically/);
 });
 test('waiver guidance fails closed and shows tiers, lineup gains and waiver priority',()=>{
   const lib=loadComponent('src/lib/workspace.ts');
@@ -281,6 +308,50 @@ test('native research and settings views fail closed and never certify health or
   assert.match(downResearch,/connection error, not a failed model/);
 });
 
+test('settings shows useful forecast validity and dated queue evidence without zero-filling unknowns',async()=>{
+  const calls=[];
+  const useful={sampled_at:'2026-10-28T18:00:00+00:00',fantasy:{status:'unavailable',valid_leagues:1,configured_leagues:3,
+    leagues:[{league_id:'123456',valid:false,last_generated_at:'2026-10-28T17:55:00+00:00',expires_at:'2026-10-28T17:57:00+00:00'}]},
+    forecast_capture:{status:'overdue',age_seconds:1801,stale:true},
+    queue_observation:{status:'stale',observed_at:'2026-10-28T17:40:00+00:00',age_seconds:1200,
+      waiting:{freshness:0,presentation:null},publication:{oldest_queued_age_seconds:null,max_recent_wait_seconds:45,
+        events:[{task:'fantasy.refresh_fantasy_models',outcome:'completed',wait_seconds:45,runtime_seconds:12,completed_at:'2026-10-28T17:39:00+00:00'}]}},
+    database:{status:'extension_not_installed'}};
+  const {WorkspaceSettings}=loadComponent('src/components/WorkspaceSettings.tsx',{'@/lib/fantasy-api':{fantasyApi:async(path,_timeout,options)=>{
+    calls.push({path,options});return path==='/api/v2/operations/usefulness'?useful:null;
+  }}});
+  const html=renderToStaticMarkup(await WorkspaceSettings());
+  assert.match(html,/1 \/ 3/);assert.match(html,/sampled, not uptime/);
+  assert.match(html,/Oldest queued publication<\/dt><dd[^>]*>unknown/);
+  assert.match(html,/freshness waiting<\/dt><dd[^>]*>0/);
+  assert.match(html,/presentation waiting<\/dt><dd[^>]*>—/);
+  assert.match(html,/Fantasy publication · completed/);assert.match(html,/execution 12\.0s/);
+  assert.match(html,/does not certify worker health/);assert.match(html,/extension not installed/);
+  assert.equal(calls.find(c=>c.path==='/api/v2/operations/usefulness').options.production,true);
+  const {WorkspaceSettings:Missing}=loadComponent('src/components/WorkspaceSettings.tsx',{'@/lib/fantasy-api':{fantasyApi:async()=>null}});
+  const missing=renderToStaticMarkup(await Missing());
+  assert.match(missing,/League validity, capture freshness, and queue lag are unknown/);
+  assert.doesNotMatch(missing,/0 \/ 0|0 \/ 3/);
+});
+
+test('served model evidence renders frozen paired cohorts and keeps unknown evidence absent',()=>{
+  const {WorkspaceServedEvidence}=loadComponent('src/components/WorkspaceServedEvidence.tsx');
+  const summary={n:12,weeks:[6],independent_weeks:1,engine_mae:4.1,sleeper_mae:4.3,paired_difference:-0.2};
+  const evidence={serving_override:{status:'owner_override',approved_at:'2026-10-15'},
+    served_decisions:{status:'prospective_research'},served_cohorts:[{provider:'sleeper',capture_kind:'actual_served_decision_v1',
+      current_model_version:true,all_paired:summary,by_position:{WR:summary},by_week:[{...summary,season:2026,week:6}]}],
+    nba_model:{version:'current'},nba:{status:'research',statuses:{push:2,not_played:3},
+      calibration:[{model_version:'earlier',stat:'points',minutes_tier:'starter',n:10,model_brier:.2,market_brier:.21}]},
+    nba_availability:{status:'reported',reported_at:'2026-10-28T18:00:00Z'}};
+  const html=renderToStaticMarkup(React.createElement(WorkspaceServedEvidence,{evidence}));
+  assert.match(html,/Qualification is tracked separately/);assert.match(html,/published decision frozen before kickoff/);
+  assert.match(html,/Published decisions/);assert.match(html,/12 pairs/);assert.match(html,/1 independent weeks/);
+  assert.match(html,/MAE 4\.10 vs provider 4\.30/);assert.match(html,/2026 week 6/);
+  assert.match(html,/push: 2/);assert.match(html,/not played: 3/);assert.match(html,/Earlier version/);
+  const missing=renderToStaticMarkup(React.createElement(WorkspaceServedEvidence,{evidence:null}));
+  assert.match(missing,/Evidence service unavailable/);assert.doesNotMatch(missing,/0 pairs|MAE 0/);
+});
+
 test('game projections label research and fail closed',()=>{
   const {GameProjections}=loadComponent('src/components/WorkspaceMarkets.tsx',{'@/lib/fantasy-api':{fantasyApi:async()=>null}});
   assert.match(renderToStaticMarkup(React.createElement(GameProjections,{data:null})),/service error, not an empty slate/);
@@ -331,6 +402,8 @@ test('trade finder shows both gains, market context and fails closed',()=>{
   assert.match(html,/\+25\.5 pts/); assert.match(html,/\+13\.7 pts/); assert.match(html,/values Joe Burrow 2,200 higher/);
   const none=renderToStaticMarkup(React.createElement(WorkspaceTradeIdeas,{ideas:{...ideas,rows:[]},league:'a'}));
   assert.match(none,/No one-for-one trade improves both/);
+  const limited=renderToStaticMarkup(React.createElement(WorkspaceTradeIdeas,{ideas:{...ideas,evaluated_weeks:[8,9],excluded_weeks:[10],coverage_blockers:[{name:'Player',week:10,reason:'kickoff_not_announced'}]},league:'a'}));
+  assert.match(limited,/Comparable horizon: weeks 8, 9/);assert.match(limited,/partial-horizon comparison, not a full-season trade value/);
 });
 
 test('position ladder ranks yours and available together and skips other rosters',()=>{
@@ -449,7 +522,8 @@ test('prop board renders best prices, EV and trend, and explains an empty board'
   assert.match(html,/Wide One/); assert.match(html,/Receptions 4\.5/); assert.match(html,/\+110/); assert.match(html,/DraftKings/);
   assert.match(html,/\+15\.5%/); assert.match(html,/fair 55%/); assert.match(html,/Over L10 70%/); assert.match(html,/D vs Pos 3\/32/); assert.match(html,/alt 5\.5/);
   const empty=renderToStaticMarkup(React.createElement(PropBoard,{board:{status:'research',sport:'nfl',books:[],stats:[],total:0,rows:[],tracker:null}}));
-  assert.match(empty,/Books post most NFL props midweek/);
+  assert.match(empty,/No eligible upcoming props in the collected feeds/);
+  assert.doesNotMatch(empty,/Books post|are posted/);
 });
 
 test('parlay card shows EV across games and only fair odds for same-game parlays',()=>{
@@ -461,4 +535,27 @@ test('parlay card shows EV across games and only fair odds for same-game parlays
   assert.doesNotMatch(cross,/if independent/);
   const sgp=renderToStaticMarkup(React.createElement(ParlayCard,{index:1,parlay:{book:'draftkings',legs:[leg,{...leg,id:'n',stat:'receiving_yards'}],decimal:4.41,american:341,independent_probability:.3025,probability:.41,fair_american:144,same_game:true,ev:null,score:1}}));
   assert.match(sgp,/Price to beat/); assert.match(sgp,/30\.3% if independent/); assert.match(sgp,/longer than \+144/); assert.doesNotMatch(sgp,/>EV</);
+});
+
+test('matchup explanation agrees with final-plus-pregame research simulation',()=>{
+  const lib=loadComponent('src/lib/workspace.ts');
+  const {WorkspaceMatchup}=loadComponent('src/components/WorkspaceMatchup.tsx',{'@/lib/workspace':lib,'./WorkspaceMatchupBoard':{WorkspaceMatchupBoard:()=>null}});
+  const html=renderToStaticMarkup(React.createElement(WorkspaceMatchup,{overview:{league_id:'L',roster_players:[],comparison_players:[],
+    matchup:{mine:null,opponent:null,reason:'Pregame only; started games block decisions.'},
+    outcomes:{status:'estimated_research',win_probability:.36,known_final_starters:15,best_changes:[]},lineup_changes:{status:'withheld'}}}));
+  assert.match(html,/15 finished starters counted/);
+  assert.match(html,/recorded final points with full-game projections for unstarted games/);
+  assert.match(html,/in-progress starter withholds the simulation/);
+  assert.doesNotMatch(html,/Pregame only; started games block decisions/);
+});
+
+
+test('next-week waiver controls preserve start mode and selected horizon',()=>{
+  const lib=loadComponent('src/lib/workspace.ts');
+  const charts=loadComponent('src/components/OutcomeCharts.tsx',{'@/lib/workspace':lib});
+  const {WorkspaceEngineWaivers}=loadComponent('src/components/WorkspaceEngineWaivers.tsx',{'@/lib/workspace':lib,'./OutcomeCharts':charts});
+  const html=renderToStaticMarkup(React.createElement(WorkspaceEngineWaivers,{overview:{league_id:'L',engine_waivers:{
+    status:'incomplete_coverage',start_mode:'next',start_week:9,horizon_weeks:3,waiver_type:'unknown',rows:[],trending:[]}}}));
+  assert.match(html,/Planning from Week 9/);assert.match(html,/current-week results are excluded/);
+  assert.match(html,/horizon=4&amp;start=next/);assert.match(html,/horizon=3&amp;start=current/);
 });

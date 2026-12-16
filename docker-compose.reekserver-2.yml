@@ -13,6 +13,9 @@ services:
   postgres:
     # 762 MiB of the 1 GiB cap was in use on the Mac; this host has room.
     mem_limit: 2048m
+    # Requires a deliberate Postgres restart, then CREATE EXTENSION IF NOT
+    # EXISTS pg_stat_statements. Existing data and memory limits are unchanged.
+    command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=all"]
 
   beat:
     # Same bind mount as the other app services, so the schedule file and

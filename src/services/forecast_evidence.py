@@ -172,9 +172,9 @@ async def repair_legacy_json(db,directory):
     return {'repaired_numeric_representation':repaired}
 
 
-async def payloads(db,kind='forecasts'):
+async def payloads(db,kind='forecasts',*,criteria=()):
     # Stream large history instead of loading all raw snapshots at once.
-    rows=await db.stream(select(ForecastArchive).where(ForecastArchive.kind==kind).order_by(ForecastArchive.digest).execution_options(yield_per=1))
+    rows=await db.stream(select(ForecastArchive).where(ForecastArchive.kind==kind,*criteria).order_by(ForecastArchive.digest).execution_options(yield_per=1))
     async for row in rows.scalars():
         if digest(row.payload)!=row.digest:
             raise ValueError('Forecast evidence integrity mismatch')

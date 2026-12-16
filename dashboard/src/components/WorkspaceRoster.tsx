@@ -1,6 +1,6 @@
 import type { Overview } from "@/lib/workspace";
 import { KEEP_REASON, availabilityLabel, playerProfileHref, playerResearchHref, pts } from "@/lib/workspace";
-import { EngineCells, byPosition, engineFirstWeek } from "./WorkspaceOutlook";
+import { EngineCells, SpecialistCells, specialistAvailable, byPosition, engineFirstWeek } from "./WorkspaceOutlook";
 import { Meter } from "./OutcomeCharts";
 import type { PlayerDetail } from "@/lib/workspace-api.generated";
 
@@ -74,14 +74,16 @@ export function WorkspaceRoster({ overview, section = 'team' }: { overview: Over
             <td className="px-2 text-right tabular-nums text-sky-300">{pts(player.engine_v2_week_points)}</td>
             <td className="px-2 text-right tabular-nums text-sky-300">{pts(player.engine_week_points)}</td>
             {player.engine_status.startsWith('research') ? <EngineCells player={player} first={first + 1} count={4} />
-              : <td colSpan={4} className="px-2 text-center text-xs text-slate-600">{player.engine_status === 'position_not_modeled' ? 'K/DEF not modeled' : 'No engine research'}</td>}
-            <td className="px-3 text-right tabular-nums">{pts(player.engine_ros_points)}</td>
+              : specialistAvailable(player) ? <SpecialistCells player={player} first={first + 1} count={4} />
+              : <td colSpan={4} className="px-2 text-center text-xs text-slate-600">{['K','DEF','DST'].includes(player.position ?? '') ? 'Specialist history incomplete' : 'No engine research'}</td>}
+            <td className="px-3 text-right tabular-nums">{pts(specialistAvailable(player) ? player.specialist_ros_research?.conditional_ros_points : player.engine_ros_points)}{specialistAvailable(player) && <span className="block text-[10px] text-amber-200">History research · not promoted</span>}</td>
             <td className="px-2"><Meter probability={overview.outcomes?.player_ranges?.[player.player_id]?.boom_probability} tone="up" label="Boom" /></td>
             <td className="px-2"><Meter probability={overview.outcomes?.player_ranges?.[player.player_id]?.bust_probability} tone="down" label="Bust" /></td>
           </tr>)}</tbody>
         </table>
       </div>}
       <p className="mt-2 text-xs text-slate-500">Projection = half Sleeper, half engine v2 where v2 projects the player (Sleeper alone otherwise); v1 is research. Full-game estimates, not remaining points. Locked also covers missing kickoff or game binding. Select a player for availability, identity and history evidence.</p>
+      {players.some(specialistAvailable) && <p className="mt-2 text-xs text-amber-200/80">Amber K/DST weeks and ROS use constant-role league-scored history, conditional on playing. This is separate, unpromoted research. * Kickoff not announced. No missing value is filled with zero.</p>}
     </section>}
   </div>;
 }

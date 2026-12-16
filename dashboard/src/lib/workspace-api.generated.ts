@@ -68,6 +68,11 @@ export type DynastyPlan = {
   note: string | null;
 };
 
+export type EmptySlotOptions = {
+  slot: string;
+  candidates: Array<Starter>;
+};
+
 export type EngineQualification = {
   tracks: Array<QualificationTrack>;
   win_probability: WinProbabilityCheck;
@@ -102,6 +107,8 @@ export type EngineWaivers = {
   waiver_clear_days: number | null;
   protected: Array<PlayerDetail>;
   horizon_weeks: number;
+  start_mode: "current" | "next";
+  start_week: number | null;
   thresholds: WaiverThresholds;
   coverage_blockers: Array<WaiverCoverageBlocker>;
   tier_rule: string;
@@ -212,6 +219,13 @@ export type MatchupSide = {
   name: string;
   recorded_points: number | null;
   pregame_points: number | null;
+  provider_subtotal: number | null;
+  provider_covered: number;
+  provider_slots: number;
+  engine_offense_points: number | null;
+  engine_offense_covered: number;
+  engine_offense_slots: number;
+  empty_slot_options: Array<EmptySlotOptions>;
   starters: Array<Starter>;
   optimal_points: number | null;
   optimal: Array<Starter>;
@@ -414,6 +428,7 @@ export type QualificationWeek = {
 
 export type Recap = {
   status: string;
+  source_generated_at: string | null;
   week: RecapWeek | null;
   completed_weeks: Array<number>;
   season: RecapSeason;
@@ -507,7 +522,17 @@ export type SpecialistResearch = {
   remaining_games: number;
   horizon_status: string;
   scope: string;
+  recipe: string | null;
+  scoring_hash: string | null;
+  weeks: Array<SpecialistWeek>;
   serving_promoted: false;
+};
+
+export type SpecialistWeek = {
+  week: number;
+  points: number;
+  kickoff: string | null;
+  game_id: string;
 };
 
 export type StandingRow = {
@@ -526,6 +551,7 @@ export type StandingRow = {
 
 export type StandingsView = {
   status: string;
+  source_generated_at: string | null;
   week: number | null;
   playoff_teams: number | null;
   remaining_games: number;
@@ -568,6 +594,13 @@ export type TeamRanking = {
   rank: number;
 };
 
+export type TradeCoverageBlocker = {
+  player_id: string;
+  name: string | null;
+  week: number;
+  reason: string;
+};
+
 export type TradeIdea = {
   give: PlayerDetail;
   get: PlayerDetail;
@@ -581,10 +614,17 @@ export type TradeIdea = {
 
 export type TradeIdeas = {
   status: string;
+  source_generated_at: string | null;
   generated_at: string | null;
   mutual_trades: number;
   rows: Array<TradeIdea>;
   market_status: string;
+  requested_weeks: Array<number>;
+  evaluated_weeks: Array<number>;
+  excluded_weeks: Array<number>;
+  horizon_scope: string;
+  coverage_blockers: Array<TradeCoverageBlocker>;
+  excluded_partner_rosters: number;
   note: string;
 };
 
@@ -695,4 +735,4 @@ export type WinProbabilityCheck = {
 
 export const PLAYER_DEFAULTS = {"player_id": "", "name": "", "reserve_slot": null, "position": null, "team": null, "points": null, "source": "unknown", "locked": true, "injury_status": null, "normalized_injury_status": null, "availability_evidence": null, "practice_observed_at": null, "practice_evidence_status": null, "role_changes": null, "identity_status": "unknown", "canonical_team_id": null, "game_availability_status": "not_collected", "game_availability_observed_at": null, "game_availability_hold": false, "availability_status": "unconfirmed_missing_designation", "distribution": {"source": "unknown", "status": "unknown", "observed_samples": 0, "reconciliation_samples": null, "reconciliation_mismatches": null, "assumed_prior": false, "scope": "historical_variability_not_ros_or_prospective_validation"}, "projection_observed_at": null, "history_through": null, "history_status": "unknown", "complete_scored_games": null, "missing_scoring_keys": [], "ros_status": "unknown", "ros_points": null, "known_schedule_subtotal": null, "known_remaining_games": null, "unknown_kickoffs": null, "through_week": null, "ownership": "unknown", "roster_names": [], "roster_id": null, "specialist_ros_research": null, "sos_ros_stars": null, "sos_next4_stars": null, "play_probability": null, "play_basis": null, "play_sample": null, "practice_status": null, "opponent": null, "week_game_status": null, "week_kickoff": null, "espn_week_points": null, "consensus_week_points": null, "consensus_sources": 0, "engine_status": "unknown", "engine_week_points": null, "engine_ros_points": null, "engine_ros_games": 0, "engine_ros_lined_games": 0, "engine_weeks": [], "engine_generated_at": null, "provider_week_points": null, "engine_v2_status": "unknown", "engine_v2_week_points": null, "projection_source": "provider", "never_drop": false, "drop_protection": null, "drop_rank": null, "drop_starter_spots": null, "game_log": []};
 
-export const OVERVIEW_DEFAULTS = {"schema_version": "2", "league_id": "", "status": "updating", "message": "", "actionable": false, "generated_at": null, "expires_at": null, "week": null, "model_version": null, "recipe_version": null, "scoring_contract_hash": null, "lineup_status": null, "starters": [], "notes": [], "matchup": {"status": "unavailable", "reason": "No matchup snapshot is available.", "recorded_at": null, "mine": null, "opponent": null}, "lineup_changes": {"status": "withheld", "reason": "A complete, lock-preserving comparison is not available.", "start": [], "bench": []}, "roster_players": [], "comparison_players": [], "waivers": {"status": "unavailable", "moves": [], "excluded_moves": 0}, "engine_waivers": {"status": "unavailable", "faab": null, "scope": "engine_research_selected_horizon", "rows": [], "trending": [], "waiver_type": "unknown", "waiver_position": null, "teams": null, "waiver_clear_days": null, "protected": [], "horizon_weeks": 2, "thresholds": {"min_lineup_gain": 1.0, "min_stream_gain": 1.0}, "coverage_blockers": [], "tier_rule": "priority: adds >= 15 starting-lineup points over the selected horizon; consider: >= 5; depth: positive but smaller; stream: K/DEF weekly provider gain. Engine research thresholds, not validated value."}, "outcomes": {"status": "unavailable", "reason": "No outcome simulation in this snapshot.", "validated": false, "win_probability": null, "monte_carlo_standard_error": null, "mean": null, "opponent_mean": null, "p10": null, "p90": null, "opponent_p10": null, "opponent_p90": null, "best_win_probability": null, "best_expected_points": null, "best_changes": [], "known_final_starters": 0, "blockers": [], "player_ranges": {}, "blend_status": null, "validation_matchups": null, "validation_brier": null, "coin_flip_brier": null, "assumptions": []}, "season_accuracy": [], "strength": {"status": "unavailable", "scope": "engine_ros_research_best_starters_by_position_not_validated", "overall_rank": null, "teams": 0, "positions": [], "slots": [], "team_rankings": []}, "research": {"retention": {"status": "unavailable", "generated_at": null, "recipe": null, "requested_weeks": [], "new_captures": 0, "counts": [], "blockers": [], "serving_promoted": false}, "specialists": {"status": "unavailable", "generated_at": null, "recipe": null, "requested_weeks": [], "new_captures": 0, "counts": [], "blockers": [], "serving_promoted": false}}, "late_swap": {"status": "unavailable", "plans": [], "blockers": []}};
+export const OVERVIEW_DEFAULTS = {"schema_version": "2", "league_id": "", "status": "updating", "message": "", "actionable": false, "generated_at": null, "expires_at": null, "week": null, "model_version": null, "recipe_version": null, "scoring_contract_hash": null, "lineup_status": null, "starters": [], "notes": [], "matchup": {"status": "unavailable", "reason": "No matchup snapshot is available.", "recorded_at": null, "mine": null, "opponent": null}, "lineup_changes": {"status": "withheld", "reason": "A complete, lock-preserving comparison is not available.", "start": [], "bench": []}, "roster_players": [], "comparison_players": [], "waivers": {"status": "unavailable", "moves": [], "excluded_moves": 0}, "engine_waivers": {"status": "unavailable", "faab": null, "scope": "engine_research_selected_horizon", "rows": [], "trending": [], "waiver_type": "unknown", "waiver_position": null, "teams": null, "waiver_clear_days": null, "protected": [], "horizon_weeks": 2, "start_mode": "current", "start_week": null, "thresholds": {"min_lineup_gain": 1.0, "min_stream_gain": 1.0}, "coverage_blockers": [], "tier_rule": "priority: adds >= 15 starting-lineup points over the selected horizon; consider: >= 5; depth: positive but smaller; stream: K/DEF weekly provider gain. Engine research thresholds, not validated value."}, "outcomes": {"status": "unavailable", "reason": "No outcome simulation in this snapshot.", "validated": false, "win_probability": null, "monte_carlo_standard_error": null, "mean": null, "opponent_mean": null, "p10": null, "p90": null, "opponent_p10": null, "opponent_p90": null, "best_win_probability": null, "best_expected_points": null, "best_changes": [], "known_final_starters": 0, "blockers": [], "player_ranges": {}, "blend_status": null, "validation_matchups": null, "validation_brier": null, "coin_flip_brier": null, "assumptions": []}, "season_accuracy": [], "strength": {"status": "unavailable", "scope": "engine_ros_research_best_starters_by_position_not_validated", "overall_rank": null, "teams": 0, "positions": [], "slots": [], "team_rankings": []}, "research": {"retention": {"status": "unavailable", "generated_at": null, "recipe": null, "requested_weeks": [], "new_captures": 0, "counts": [], "blockers": [], "serving_promoted": false}, "specialists": {"status": "unavailable", "generated_at": null, "recipe": null, "requested_weeks": [], "new_captures": 0, "counts": [], "blockers": [], "serving_promoted": false}}, "late_swap": {"status": "unavailable", "plans": [], "blockers": []}};

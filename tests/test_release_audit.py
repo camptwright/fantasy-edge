@@ -4,7 +4,7 @@ from scripts.release_audit import source_files, differences, dependency_drift
 def test_preview_release_audit_never_targets_production():
     from scripts.release_audit import targets
     assert targets(True) == (['-f', 'docker-compose.workspace.yml'], ('workspace-api', 'workspace-observer'))
-    assert targets(False) == ([], ('api', 'worker', 'evaluation', 'beat'))
+    assert targets(False) == ([], ('api', 'worker', 'evaluation', 'beat', 'freshness', 'presentation'))
 
 
 def test_remote_probe_is_valid_standalone_python():

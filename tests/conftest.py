@@ -40,6 +40,7 @@ _TABLES = (
     "team_market_lines", "player_prop_lines", "player_game_stats", "player_snap_counts",
     "model_artifacts", "model_predictions", "ingestion_runs",
     "sleeper_leagues", "sleeper_rosters", "sleeper_league_snapshots",
+    "fantasy_never_drop",
     "team_ratings", "recommendation_snapshots", "calibration_reports",
 )
 

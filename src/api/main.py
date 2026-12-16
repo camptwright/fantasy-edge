@@ -21,6 +21,7 @@ from src.api.routers.nfl_predictor import router as nfl_predictor_router
 from src.api.routers.ledger import router as ledger_router
 from src.api.routers.workspace import router as workspace_router
 from src.api.routers.personal_fantasy import router as personal_fantasy_router
+from src.api.routers.research_evidence import router as research_evidence_router
 import src.api.routers.ledger_imports  # noqa: F401 - registers receipt routes
 from src.data.news import fetch_rss_headlines
 from src.db.client import dispose_api_engine, get_api_engine
@@ -142,6 +143,9 @@ app.include_router(nfl_predictor_router, dependencies=[Depends(require_fantasy_t
 app.include_router(ledger_router, dependencies=[Depends(require_fantasy_token)])
 app.include_router(workspace_router, dependencies=[Depends(require_fantasy_token)])
 app.include_router(personal_fantasy_router, dependencies=[Depends(require_fantasy_token)])
+app.include_router(research_evidence_router, dependencies=[Depends(require_fantasy_token)])
+from src.api.routers.operations_reads import router as operations_reads_router
+app.include_router(operations_reads_router, dependencies=[Depends(require_fantasy_token)])
 
 
 @app.get('/api/v2/operations/release', dependencies=[Depends(require_fantasy_token)])

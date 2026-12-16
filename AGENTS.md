@@ -2,6 +2,12 @@
 
 ## What this repo is
 
+For deployment host, serving model identities, qualification, and snapshot
+readiness, use the dated generated [current state](docs/CURRENT_STATE.md).
+Regenerate with `PYTHONPATH=. python scripts/current_state.py --deployment-host
+reekserver-2 --output docs/CURRENT_STATE.md` inside the deployed backend.
+The original topology description below is historical; the hard rules remain applicable.
+
 A self-hosted sports betting value engine and fantasy optimizer: it prices bets
 by comparing model win probabilities (ELO + Dixon-Coles Poisson + XGBoost/
 LightGBM ensemble) against vig-removed sportsbook odds, sizes them with

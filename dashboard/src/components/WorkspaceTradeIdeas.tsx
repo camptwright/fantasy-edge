@@ -9,6 +9,9 @@ export function WorkspaceTradeIdeas({ ideas, league }: { ideas: TradeIdeas | nul
       <h2 className="text-lg font-semibold">Trade finder <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Win–win research</span></h2>
       {ideas.status === "research" && <p className="text-xs text-slate-400">{ideas.mutual_trades} trades help both lineups · top {ideas.rows.length}</p>}
     </div>
+    {!!ideas.evaluated_weeks?.length && <p className="mt-2 text-xs text-slate-400">Comparable horizon: weeks {ideas.evaluated_weeks.join(', ')}.{!!ideas.excluded_weeks?.length && <> Weeks {ideas.excluded_weeks.join(', ')} are excluded after the first unannounced kickoff. This is a partial-horizon comparison, not a full-season trade value.</>}</p>}
+    {!!ideas.coverage_blockers?.length && <details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer">Coverage limits</summary><ul>{ideas.coverage_blockers.map((b,i)=><li key={i}>{String(b.name ?? 'Player')} · W{String(b.week)} · {String(b.reason ?? 'missing evidence').replaceAll('_',' ')}</li>)}</ul></details>}
+    {!!ideas.excluded_partner_rosters && <p className="mt-1 text-xs text-slate-500">{ideas.excluded_partner_rosters} partner rosters withheld for incomplete coverage within this horizon.</p>}
     {ideas.status !== "research" || !ideas.rows.length ? <p className="mt-3 text-sm text-slate-400">{ideas.status === "research" ? "No one-for-one trade improves both starting lineups right now." : `Not available (${ideas.status.replaceAll("_", " ")}).`}</p> :
     <ol className="mt-4 space-y-2">{ideas.rows.map((r, i) => {
       const top = Math.max(r.my_gain, r.their_gain, 1);

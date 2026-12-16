@@ -10,13 +10,24 @@ from src.services.forecast_evidence import digest,capture_status
 NAME='operations-history'
 
 
-def alerts(performance,capture,previous=None):
+def alerts(performance,capture,previous=None,publication=None,queues=None):
     rows=[]
     if performance.get('status')=='unreachable':rows.append('api_unreachable')
     if capture.get('stale',True):rows.append('production_capture_overdue_or_unknown')
+    if publication is not None and publication.get('status')!='ready':
+        rows.append('fantasy_snapshots_unavailable')
+    for queue,seconds in (queues or {}).get('oldest_queued_age_seconds',{}).items():
+        threshold={'freshness':45,'presentation':55,'celery':300,'evaluation':1800}.get(queue)
+        if threshold is not None and seconds is not None and seconds>threshold:
+            rows.append('queue_lag:'+queue)
     if previous and previous.get('process_id') and performance.get('process_id') and previous['process_id']!=performance['process_id']:
         rows.append('api_process_changed_restart_or_deployment')
     for route,stats in performance.get('routes',{}).items():
+        # Low-traffic routes can retain a four-day-old failed/slow request.
+        # Keep that historical metric visible, but do not call it a current
+        # incident when no request has been observed in the last 15 minutes.
+        if stats.get('newest_sample_age_seconds', 0) > 900:
+            continue
         if stats.get('p95_ms',0)>2000:rows.append('slow_route:'+route)
         if stats.get('server_errors',0):rows.append('server_errors:'+route)
     return rows
@@ -33,14 +44,20 @@ async def collect(db):
     except (httpx.HTTPError,ValueError):
         performance={'status':'unreachable'}
     capture=await capture_status(db)
+    from src.services.publication_admission import readiness
+    publication=await readiness(db)
+    from src.services.runtime_history import queue_probe
+    queues=await queue_probe()
     await db.execute(text('SELECT pg_advisory_xact_lock(79431802)'))
     old=await db.get(DerivedCheckpoint,NAME)
     prior=old.payload if old and digest(old.payload)==old.digest else {}
-    warnings=alerts(performance,capture,prior.get('latest',{}).get('performance'))
+    warnings=alerts(performance,capture,prior.get('latest',{}).get('performance'),publication,queues)
     stamp=datetime.now(timezone.utc).isoformat()
-    latest={'at':stamp,'performance':performance,'capture':capture,'alerts':warnings}
+    latest={'at':stamp,'performance':performance,'capture':capture,'fantasy_readiness':publication,
+        'queues':{k:v for k,v in queues.items() if k!='publication'},'alerts':warnings}
     history=prior.get('history',[])[-287:]+[{'at':stamp,'process_id':performance.get('process_id'),
         'api_status':performance.get('status','reachable'),'peak_rss_bytes':performance.get('peak_rss_bytes'),
+        'valid_snapshot_ratio':publication.get('valid_ratio'),'valid_leagues':publication.get('valid_leagues'),
         'alerts':warnings}]
     payload={'latest':latest,'history':history}
     values={'name':NAME,'digest':digest(payload),'payload':payload,'updated_at':datetime.now(timezone.utc)}

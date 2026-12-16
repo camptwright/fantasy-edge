@@ -4,7 +4,8 @@ SUMMARY={'player_id','name','position','team','points','source','locked','injury
  'engine_status','engine_week_points','engine_ros_points','engine_ros_games',
  'consensus_week_points','sos_ros_stars','sos_next4_stars','play_probability',
  'week_game_status','week_kickoff','game_availability_hold','opponent','identity_status',
- 'availability_status','decision_tier'}
+ 'availability_status','decision_tier','never_drop','drop_protection','provider_week_points',
+ 'engine_v2_status','engine_v2_week_points','projection_source'}
 COMMON={'schema_version','league_id','status','message','actionable','generated_at','expires_at',
         'week','model_version','recipe_version','scoring_contract_hash'}
 TOOLS={

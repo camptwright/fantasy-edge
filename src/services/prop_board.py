@@ -227,7 +227,8 @@ async def build(db, sport: str, *, now: datetime | None = None) -> dict:
         if book in EXCLUDED_BOOKS or not isinstance(q.line, (int, float)) or not math.isfinite(q.line):
             continue
         key = (player.id, game.id, q.stat_type)
-        groups[key].append({"book": book, "line": float(q.line), "over": q.over_price_american,
+        groups[key].append({"book": book, "quote_id": str(q.id), "source": q.source,
+                            "line": float(q.line), "over": q.over_price_american,
                             "under": q.under_price_american, "observed_at": q.observed_at.isoformat()})
         meta[key] = (player, game)
     if not groups:
@@ -284,8 +285,16 @@ async def build(db, sport: str, *, now: datetime | None = None) -> dict:
             mean = nba_means.get((player.id, game.id), {}).get(stat)
             p = nba_prop_engine.over_probability(stat, mean, c["line"]) if mean else None
             if p is not None:
+                from src.services.nba_availability import for_player, minute_scenarios
+                availability = for_player(game, player, now)
                 engine = {"projection": round(mean, 1), "over_probability": round(p, 3),
-                          "minutes": round(nba_means[(player.id, game.id)]["minutes"], 1)}
+                          "minutes": round(nba_means[(player.id, game.id)]["minutes"], 1),
+                          "mean_unrounded": mean, "over_probability_unrounded": p,
+                          "minutes_unrounded": nba_means[(player.id, game.id)]["minutes"],
+                          "model_identity": nba_prop_engine.identity(), "availability": availability,
+                          'role_evidence': nba_means[(player.id, game.id)].get('role_evidence'),
+                          "minutes_scenarios": minute_scenarios(nba_means[(player.id, game.id)], stat, c['line'], nba_prop_engine.over_probability, availability),
+                          "conditional_on_playing": True, "hold_for_availability": availability['status'] in ('OUT', 'DOUBTFUL', 'conflicting_official_reports')}
         elif projected and engine_artifact and stat in prop_engine.STATS:
             p = prop_engine.over_probability(stat, projected, c["line"], engine_artifact)
             if p is not None:
@@ -379,7 +388,10 @@ def freeze(board: dict, now: datetime, root=None) -> int:
     from pathlib import Path
     from config.settings import get_settings
     from src.services.roster_stat_prospective import publish
-    root = Path(root or get_settings().raw_archive_dir) / FORECAST_DIRECTORY
+    archive = Path(root or get_settings().raw_archive_dir)
+    from src.services.nba_prop_evidence import freeze as freeze_versioned
+    versioned = freeze_versioned(board, now, root=archive)
+    root = archive / FORECAST_DIRECTORY
     by_game = defaultdict(list)
     for r in board["rows"]:
         tip = datetime.fromisoformat(r["game_time"])
@@ -391,7 +403,7 @@ def freeze(board: dict, now: datetime, root=None) -> int:
         written += publish(root / f"{game_id}.json", {"game_id": game_id, "captured_at": now.isoformat(),
                                                       "game_time": rows and next(r["game_time"] for r in board["rows"] if r["game_id"] == game_id),
                                                       "rows": rows})
-    return written
+    return written + versioned
 
 
 async def refresh(db, *, now: datetime | None = None, force: bool = False) -> dict:
@@ -411,7 +423,7 @@ async def refresh(db, *, now: datetime | None = None, force: bool = False) -> di
         await db.commit()
         out[sport] = {"rows": len(board["rows"]), "tracked": updated["summary"]["tracked"]}
         if sport == "nba":
-            out[sport]["frozen_games"] = freeze(board, now)
+            out[sport]["frozen_records"] = freeze(board, now)
     return out
 
 

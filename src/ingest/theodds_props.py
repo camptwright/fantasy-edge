@@ -14,7 +14,7 @@ from sqlalchemy import select, text, update
 from config.settings import get_settings
 from src.ingest.lines import record_prop_line
 from src.ingest.runs import record_run
-from src.ingest.theodds import is_quota_exhausted, set_quota_exhausted
+from src.ingest.theodds import is_quota_exhausted, set_quota_exhausted, clear_quota_exhausted
 from src.ingest.prop_events import match_priced_event as _match_game, event_binding
 from src.models.facts import Game, PlayerPropLine, QuoteAvailability
 from src.models.identity import Player
@@ -24,6 +24,19 @@ from src.services.quote_eligibility import TTL_SECONDS
 MARKETS = {'player_pass_yds': 'passing_yards', 'player_rush_yds': 'rushing_yards',
            'player_reception_yds': 'receiving_yards', 'player_receptions': 'receptions'}
 SOURCE = 'theodds_fanduel'
+
+
+def quota_observation_current(telemetry, now):
+    try:
+        age = (now - datetime.fromisoformat(telemetry['observed_at'])).total_seconds()
+        return 0 <= age <= 86400
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def has_budget(remaining, floor):
+    return (isinstance(remaining, int) and not isinstance(remaining, bool)
+            and remaining >= floor + len(MARKETS))
 
 
 def rows_for(event, now):
@@ -81,10 +94,12 @@ async def _get(client, redis, settings, path, **params):
         raise RuntimeError('Odds API transport failure') from None
     telemetry = await record_headers(redis, response.headers, response.status_code)
     remaining = telemetry['remaining']
-    if response.status_code == 429 or remaining is None or remaining < settings.odds_api_quota_floor + len(MARKETS):
+    if response.status_code == 429 or not has_budget(remaining, settings.odds_api_quota_floor):
         await set_quota_exhausted(redis)
     if response.status_code != 200:
         raise RuntimeError(f'Odds API request failed: {response.status_code}')
+    if has_budget(remaining, settings.odds_api_quota_floor):
+        await clear_quota_exhausted(redis)
     return response.json(), remaining
 
 
@@ -101,13 +116,19 @@ async def poll_nfl_props(db, redis, *, horizon_hours=2):
         return 0
     # Serialize this feed, including manual probes, before checking account telemetry.
     async with redis.lock('odds_api:props_lock', timeout=120, blocking_timeout=0):
-        if await is_quota_exhausted(redis):
-            return 0
-        telemetry = json.loads(await redis.get('odds_api:quota_status') or '{}')
+        try:
+            telemetry = json.loads(await redis.get('odds_api:quota_status') or '{}')
+            if not isinstance(telemetry, dict):
+                telemetry = {}
+        except (TypeError, ValueError):
+            telemetry = {}
         remaining = telemetry.get('remaining')
-        if remaining is None or remaining - len(MARKETS) < settings.odds_api_quota_floor:
-            await set_quota_exhausted(redis)
-            return 0
+        if quota_observation_current(telemetry, now):
+            if await is_quota_exhausted(redis):
+                return 0
+            if not has_budget(remaining, settings.odds_api_quota_floor):
+                await set_quota_exhausted(redis)
+                return 0
         # Reuse the existing season-aware guard; independent 30-minute NFL slot.
         paced = settings.model_copy(update={'odds_api_poll_seconds': {'nfl': 1800}})
         if not await reserve(redis, paced, 'nfl'):
@@ -115,9 +136,12 @@ async def poll_nfl_props(db, redis, *, horizon_hours=2):
         async with record_run(db, 'theodds_nfl_props') as run:
             await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('theodds_nfl_props'))"))
             async with httpx.AsyncClient(timeout=20) as client:
+                # /events is zero-credit. Only this paced, serialized probe may
+                # refresh a stale/missing balance while the paid guard is set.
+                # Never infer a reset from calendar time or guard expiration.
                 events, remaining = await _get(client, redis, settings,
                     '/sports/americanfootball_nfl/events')
-                if remaining is None or remaining - len(MARKETS) < settings.odds_api_quota_floor:
+                if not has_budget(remaining, settings.odds_api_quota_floor):
                     run.detail = 'Insufficient observed credits; no odds requested'
                     return 0
                 for event in sorted(events, key=lambda e: e.get('commence_time', '')):

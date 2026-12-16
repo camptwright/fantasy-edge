@@ -13,8 +13,13 @@ export function engineTotal(side: MatchupSide | null | undefined, players: Map<s
 /** Server-rendered scorecard from the checkpoint, with no extra API requests. */
 export function WorkspaceMatchup({ overview }: { overview: Overview }) {
   const { matchup, lineup_changes: changes } = overview;
-  const players = new Map(overview.comparison_players.map(p => [p.player_id, p]));
-  const sides = (["mine", "opponent"] as const).map(key => ({ key, side: matchup[key], engine: engineTotal(matchup[key], players) }));
+  const players = new Map([...(overview.roster_players ?? []),...(overview.comparison_players ?? [])].map(p => [p.player_id, p]));
+  const sides = (["mine", "opponent"] as const).map(key => {
+    const side=matchup[key];
+    return {key,side,engine:side?.engine_offense_slots != null
+      ? {total:side.engine_offense_points,covered:side.engine_offense_covered,offense:side.engine_offense_slots}
+      : engineTotal(side,players)};
+  });
   return <section aria-label="Matchup snapshot" className="rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950">
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-5 md:p-6">
       {sides.map(({ key, side, engine }, i) => <div key={key} className={`min-w-0 ${i ? "order-3 text-right" : ""}`}>
@@ -22,14 +27,24 @@ export function WorkspaceMatchup({ overview }: { overview: Overview }) {
         <p className="mt-1 text-4xl font-bold tabular-nums tracking-tight md:text-5xl">{pts(side?.recorded_points)}</p>
         <p className="mt-1 text-xs text-slate-400">Recorded score</p>
         <dl className={`mt-3 space-y-1 text-xs ${i ? "ml-auto" : ""}`}>
-          <div className={`flex gap-2 ${i ? "justify-end" : ""}`}><dt className="text-slate-500">Provider pregame</dt><dd className="tabular-nums text-slate-200">{pts(side?.pregame_points)}</dd></div>
-          <div className={`flex gap-2 ${i ? "justify-end" : ""}`}><dt className="text-slate-500">Engine offense ({engine.covered}/{engine.offense})</dt><dd className="tabular-nums text-sky-300">{pts(engine.total)}</dd></div>
+          <div className={`flex flex-wrap gap-2 ${i ? "justify-end" : ""}`}><dt className="text-slate-500">Provider snapshot ({side?.provider_covered ?? 0}/{side?.provider_slots ?? side?.starters.length ?? 0})</dt><dd className="tabular-nums text-slate-200">{pts(side?.provider_subtotal)}</dd></div>
+          <div className={`flex flex-wrap gap-2 ${i ? "justify-end" : ""}`}><dt className="text-slate-500">Engine offense ({engine.covered}/{engine.offense})</dt><dd className="tabular-nums text-sky-300">{pts(engine.total)}</dd></div>
         </dl>
       </div>)}
       <p aria-hidden="true" className="order-2 text-sm font-semibold text-slate-600">VS</p>
     </div>
     <WinBar overview={overview} />
-    <p className="break-words border-t border-slate-800 px-5 py-3 text-xs text-slate-400">{matchup.reason} Scores are a platform snapshot ({matchup.recorded_at ?? "time unknown"}), not a live feed; estimates are full-game pregame points, never remaining points.</p>
+    {!!matchup.mine?.empty_slot_options?.length && <div className="border-t border-amber-800/50 px-5 py-3 text-sm" aria-label="Empty lineup slots">
+      {matchup.mine.empty_slot_options.map((slot,index)=><div key={index} className="mt-1">
+        <p className="font-medium text-amber-200">Your {slot.slot} slot is empty.</p>
+        {slot.candidates.length ? <p className="mt-1 text-xs text-slate-300">Unstarted bench options: {slot.candidates.map((p,i)=><span key={p.player_id}>{i ? ' · ' : ''}<a className="text-emerald-300 underline" href={`/workspace?view=fantasy&league=${encodeURIComponent(overview.league_id)}&tool=player&player=${encodeURIComponent(p.player_id!)}`}>{p.name}</a> ({pts(p.points)} projected)</span>)}. Review and select a starter on your fantasy platform.</p>
+          : <p className="mt-1 text-xs text-slate-400">No unstarted, available, position-compatible bench option has verified coverage. Check your platform before adding or moving a player.</p>}
+      </div>)}
+      <p className="mt-2 text-xs text-slate-500">Nothing is changed automatically. The probability remains withheld until the platform lineup and required evidence are complete.</p>
+    </div>}
+    <p className="break-words border-t border-slate-800 px-5 py-3 text-xs text-slate-400">{overview.outcomes.status === "estimated_research"
+      ? "Unvalidated research combines recorded final points with full-game projections for unstarted games. An in-progress starter withholds the simulation; there is no remaining-points model."
+      : matchup.reason} Coverage counts identify partial subtotals; they are not complete team forecasts. Scores are a platform snapshot ({matchup.recorded_at ?? "time unknown"}), not a live feed; estimates are full-game pregame points, never remaining points.</p>
     <WorkspaceMatchupBoard mine={matchup.mine} opponent={matchup.opponent} league={overview.league_id} season={overview.season_accuracy} />
     {changes.status === "available" && changes.start.length > 0 && <div className="border-t border-slate-800 p-5" aria-label="Candidate lineup changes">
       <h3 className="text-sm font-semibold">Candidate lineup changes · review only</h3>

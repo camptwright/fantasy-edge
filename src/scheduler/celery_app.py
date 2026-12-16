@@ -6,11 +6,19 @@ import logging
 
 from celery import Celery
 from celery.schedules import crontab
-from celery.signals import worker_ready
+from celery.signals import worker_ready,before_task_publish
 
 from config.settings import get_settings
 
 settings = get_settings()
+
+
+@before_task_publish.connect
+def timestamp_enqueue(headers=None,**kwargs):
+    if headers is not None:
+        from datetime import datetime,timezone
+        headers.setdefault('fantasy_enqueued_at',datetime.now(timezone.utc).isoformat())
+
 # httpx's INFO access logs include complete query strings. Several upstream
 # APIs authenticate by query parameter, so those logs must not reach worker
 # output where secrets could be retained by a terminal or log collector.
@@ -23,13 +31,21 @@ celery_app.conf.update(
     accept_content=["json"],
     result_backend=None,
     worker_prefetch_multiplier=1,
-    task_routes={name: {"queue": "evaluation"} for name in (
+    task_routes={**{name: {"queue": "evaluation"} for name in (
         "fantasy.evaluate_models", "fantasy.grade_forecasts", "fantasy.refresh_missing_results",
-        "fantasy.refresh_fantasy_models", "fantasy.projection_engine_research", "fantasy.projection_engine_v2",
+        'fantasy.retention_research','fantasy.specialist_research','fantasy.register_nfl_lab',
+        'fantasy.grade_served_decisions','fantasy.nba_prop_evidence',
+        "fantasy.projection_engine_research", "fantasy.projection_engine_v2",
         "fantasy.compress_raw_archive")},
+        'fantasy.refresh_fantasy_models':{'queue':'freshness'},
+        'fantasy.refresh_workspace_views':{'queue':'presentation'}},
     beat_schedule={
+        'capture-served-decisions': {'task':'fantasy.capture_served_decisions','schedule':900.0},
+        'grade-served-decisions': {'task':'fantasy.grade_served_decisions','schedule':1800.0},
+        'nba-prop-evidence': {'task':'fantasy.nba_prop_evidence','schedule':1800.0},
+        'archive-nba-official-availability': {'task':'fantasy.archive_nba_official_availability','schedule':900.0},
         "observe-operations": {"task":"fantasy.observe_operations","schedule":300.0},
-        "refresh-fantasy-models": {"task":"fantasy.refresh_fantasy_models","schedule":60.0},
+        "refresh-fantasy-models": {"task":"fantasy.refresh_fantasy_models","schedule":60.0,'options':{'expires':55}},
         "refresh-missing-results": {"task":"fantasy.refresh_missing_results","schedule":1800.0},
         "research-shadow": {"task":"fantasy.research_shadow","schedule":900.0},
         "register-nfl-lab": {"task":"fantasy.register_nfl_lab","schedule":900.0},
@@ -114,5 +130,10 @@ celery_app.conf.update(
 
 @worker_ready.connect
 def catch_up_evaluation(sender=None, **kwargs):
-    if sender is not None:
-        sender.app.send_task('fantasy.evaluate_models')
+    if sender is None:return
+    queues=getattr(getattr(sender,'task_consumer',None),'queues',[])
+    if 'evaluation' not in {getattr(q,'name',None) for q in queues}:return
+    from src.services.publication_admission import client
+    with client() as redis:
+        if redis.set('evaluation:startup-catchup', 'requested',nx=True,ex=120):
+            sender.app.send_task('fantasy.evaluate_models')

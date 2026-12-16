@@ -19,6 +19,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
 )
@@ -105,6 +106,9 @@ class ForecastArchive(Base, CreatedAt):
     digest: Mapped[str] = mapped_column(String(64), primary_key=True)
     kind: Mapped[str] = mapped_column(String(16), primary_key=True)
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+Index('ix_forecast_archives_kind_created',ForecastArchive.kind,ForecastArchive.created_at.desc(),ForecastArchive.digest.desc())
 
 
 class IngestionRun(Base, UUIDPrimaryKey):

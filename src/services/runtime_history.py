@@ -4,6 +4,7 @@ Only writes one derived checkpoint. No Docker socket, provider access, Celery
 dispatch, query text, task payloads or credentials in observations.
 """
 import asyncio
+import json
 from datetime import datetime, timezone
 from time import monotonic
 
@@ -21,6 +22,17 @@ from src.services.forecast_evidence import digest
 NAME = 'workspace-runtime-history'
 RETENTION = 288
 SERVICES = {'production_api': 'http://api:8000', 'preview_api': 'http://workspace-api:8000'}
+
+
+def queued_age(message,now):
+    """Only archive age; task bodies, arguments and queue contents stay private."""
+    try:
+        if not isinstance(message,(str,bytes)) or len(message)>65536:return None
+        headers=json.loads(message).get('headers',{})
+        stamp=headers.get('fantasy_enqueued_at') or headers.get('enqueued_at')
+        age=(now-datetime.fromisoformat(stamp)).total_seconds()
+        return round(age,3) if age>=0 else None
+    except (TypeError,ValueError,AttributeError):return None
 
 
 async def api_probe(client, base):
@@ -53,14 +65,24 @@ async def queue_probe():
         async with Redis.from_url(get_settings().redis_url, socket_connect_timeout=2,
                                   socket_timeout=2) as redis:
             # Kombu Redis transport's default priority buckets. Never consume jobs.
+            queues=('celery','evaluation','freshness','presentation')
             keys = [queue + (f'\x06\x16{p}' if p else '')
-                    for queue in ('celery', 'evaluation') for p in (0, 3, 6, 9)]
+                    for queue in queues for p in (0, 3, 6, 9)]
             async with redis.pipeline(transaction=False) as pipe:
                 for key in keys:
                     pipe.llen(key)
                 lengths = await pipe.execute()
+            async with redis.pipeline(transaction=False) as pipe:
+                for key in keys:pipe.lindex(key,-1)
+                oldest=await pipe.execute()
+            ages=[queued_age(row,datetime.now(timezone.utc)) for row in oldest]
+            from src.services.publication_admission import metrics_snapshot
             return {'status': 'reachable', 'waiting': {
-                'celery': sum(lengths[:4]), 'evaluation': sum(lengths[4:])}}
+                q:sum(lengths[i*4:(i+1)*4]) for i,q in enumerate(queues)},
+                'oldest_queued_age_seconds':{q:max((v for v in ages[i*4:(i+1)*4] if v is not None),default=None)
+                    for i,q in enumerate(queues)},
+                'queue_age_scope':'Oldest visible task per priority bucket; legacy unstamped and reserved/running jobs have unknown age.',
+                'publication':await metrics_snapshot(redis)}
     except Exception:
         # Driver errors may include credentials; persist only the state.
         return {'status': 'unreachable', 'waiting': None}
@@ -83,11 +105,39 @@ async def database_probe(factory):
         return {'status': 'unreachable', 'probe_ms': round((monotonic()-started)*1000, 2)}
 
 
+def compact_observation(observation, *, latest=False):
+    """Retain publication detail once; also heal legacy oversized checkpoints.
+
+    Aggregate values describe the full sampled ring, not just displayed events.
+    """
+    if not isinstance(observation, dict):
+        return {}
+    result = {k: observation[k] for k in ('at', 'production_api', 'preview_api',
+              'database', 'fantasy_readiness') if k in observation}
+    queues = observation.get('queues')
+    if isinstance(queues, dict):
+        queues = {k: queues[k] for k in ('status', 'waiting',
+                  'oldest_queued_age_seconds', 'queue_age_scope') if k in queues}
+        publication = observation['queues'].get('publication')
+        if isinstance(publication, dict):
+            summary = {k: publication[k] for k in ('max_recent_wait_seconds',
+                       'oldest_queued_age_seconds', 'scope') if k in publication}
+            if latest:
+                for key, limit in (('events', 8), ('jobs', 64)):
+                    value = publication.get(key)
+                    summary[key] = value[:limit] if isinstance(value, list) else []
+            queues['publication'] = summary
+        result['queues'] = queues
+    return result
+
+
 def append_observation(prior, observation):
     history = prior.get('history', []) if isinstance(prior, dict) else []
     if not isinstance(history, list):
         history = []
-    return {'latest': observation, 'history': history[-(RETENTION-1):] + [observation]}
+    return {'latest': compact_observation(observation, latest=True),
+            'history': [compact_observation(row) for row in
+                        history[-(RETENTION-1):] + [observation]]}
 
 
 async def persist(db, observation):
@@ -122,6 +172,8 @@ async def collect():
                            'production_api': production, 'preview_api': preview,
                            'queues': queues, 'database': database}
             async with factory() as db:
+                from src.services.publication_admission import readiness
+                observation['fantasy_readiness']=await readiness(db)
                 saved = await persist(db, observation)
             return {'status': 'saved' if saved else 'observer_already_writing', 'at': observation['at']}
     finally:

@@ -5,7 +5,10 @@ import { pts, type Overview } from "@/lib/workspace";
 type Participant = { player_id: string; name: string; role: string; prediction: number; ros_points?: number | null };
 type Outcome = { player_id: string; status: string; actual: number | null; error: number | null };
 type Record = { id: string; action: string; week: number; captured_at: string; note: string;
-  participants: Participant[]; outcomes: Outcome[] };
+  participants: Participant[]; outcomes: Outcome[];
+  impact?: {status: string; frozen_alternative_count?: number; graded_comparison_count?: number;
+    max_single_swap_regret?: number | null; comparisons: {alternative_name: string; expected_alternative_gain: number;
+      actual_alternative_gain: number; realized_single_swap_regret: number}[]}};
 
 export function WorkspaceDecisionHistory({overview}: {overview: Overview}) {
   const [records, setRecords] = useState<Record[]>([]);
@@ -79,6 +82,13 @@ export function WorkspaceDecisionHistory({overview}: {overview: Overview}) {
         {record.note && <p className="mt-2 text-sm text-slate-300">{record.note}</p>}
         <ul className="mt-2 space-y-1 text-sm">{record.participants.map(p => {const result = record.outcomes.find(r => r.player_id === p.player_id);
           return <li key={p.player_id}>{p.name} <span className="text-slate-500">({p.role})</span> · expected {pts(p.prediction)} · {result?.status === "graded" ? <>actual {pts(result.actual)} · difference {pts(result.error)}</> : <span className="text-slate-500">{result?.status.replaceAll("_", " ") ?? "awaiting final"}</span>}</li>;})}</ul>
+        <details className="mt-3 text-xs text-slate-400"><summary className="cursor-pointer">Decision impact</summary>
+          {record.impact?.status === "compared_frozen_alternatives" ? <>
+            <p className="mt-2">{record.impact.graded_comparison_count} of {record.impact.frozen_alternative_count} captured alternatives have comparable finals. Largest realized single-player score gap: {pts(record.impact.max_single_swap_regret)}.</p>
+            <ul className="mt-2 space-y-1">{record.impact.comparisons.slice(0, 8).map((c, i) => <li key={i}>{c.alternative_name}: projected difference {pts(c.expected_alternative_gain)}; actual difference {pts(c.actual_alternative_gain)}.</li>)}</ul>
+            <p className="mt-2">Each alternative was captured before kickoff. Independent substitutions cannot be added together; these score gaps do not prove a transaction caused a benefit.</p>
+          </> : <p className="mt-2">{record.impact?.status === "alternatives_not_frozen" || !record.impact ? "This older entry did not freeze eligible alternatives; historical choices will not be reconstructed." : record.impact.status === "transaction_player_scores_only" ? "Trade outcomes show the participants’ scores; causal transaction value is not estimated." : "Waiting for comparable final results from the alternatives captured with this decision."}</p>}
+        </details>
       </li>)}</ul>
     </section>
   </div>;

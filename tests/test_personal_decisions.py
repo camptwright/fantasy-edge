@@ -5,6 +5,7 @@ import copy
 import pytest
 
 from src.services.personal_decisions import freeze, grade_participant, request_key, create, history, InvalidDecision
+from src.services.personal_decisions import decision_impact
 from src.services.fantasy_score_history import scoring_hash
 from src.services.forecast_evidence import digest
 
@@ -45,6 +46,12 @@ def test_freezes_current_choices_and_expectations_without_mutating_inputs(action
     assert record['participants'][0]['prediction'] == 10 and record['model_version'] == 'v1'
     assert record['scoring_hash'] == scoring_hash(record['scoring_contract'])
     assert record['id'] == request_key('L', request['request_id'])
+
+
+def test_request_accepts_the_same_generation_in_api_utc_z_representation():
+    data, league, request, games = fixture()
+    request['generated_at'] = request['generated_at'].replace('+00:00', 'Z')
+    assert freeze(data, league, request, games, now=NOW)['checkpoint_generated_at'] == data['generated_at']
 
 
 @pytest.mark.parametrize('change', ['stale', 'timestamp', 'wrong_owner', 'duplicate', 'locked', 'identity', 'protected', 'missing_points', 'scoring', 'wrong_slot'])
@@ -140,3 +147,41 @@ async def test_durable_save_idempotency_and_league_scoped_history(db, monkeypatc
     rows = await history(db, 'L', now=NOW)
     assert len(rows) == 1 and rows[0]['id'] == saved['id'] and rows[0]['outcomes'][0]['status'] == 'awaiting_final'
     with pytest.raises(InvalidDecision): await create(db, 'L', {**request, 'note': 'Conflicting retry'}, now=NOW)
+
+
+def test_alternatives_are_frozen_legal_before_kickoff_and_never_reconstructed_later():
+    data, league, request, games = fixture()
+    bench = {**data['players'][0], 'player_id': 'bench', 'name': 'Bench', 'decision_points': 12}
+    data['players'].append(bench); data['rosters'][0]['player_ids'].append('bench')
+    record = freeze(data, league, request, games, now=NOW)
+    assert record['schema_version'] == 2
+    assert len(record['alternatives']) == 1
+    alternative = record['alternatives'][0]
+    assert alternative['candidate']['player_id'] == 'bench' and alternative['expected_gain'] == 2
+    assert alternative['replaces_player_id'] == 'mine'
+    bench['locked'] = True
+    assert not freeze(data, league, request, games, now=NOW)['alternatives']
+    legacy = {**record, 'schema_version': 1}
+    assert decision_impact(legacy, [], [])['status'] == 'alternatives_not_frozen'
+
+
+def test_impact_uses_only_paired_final_scores_and_does_not_add_independent_swap_regrets():
+    record = {'schema_version': 2, 'action': 'start', 'alternatives': [
+        {'replaces_player_id': 'a', 'slot': 'WR', 'expected_gain': -2, 'candidate': {'player_id': 'b', 'name': 'B'}},
+        {'replaces_player_id': 'a', 'slot': 'WR', 'expected_gain': -3, 'candidate': {'player_id': 'c', 'name': 'C'}}]}
+    chosen = [{'player_id': 'a', 'status': 'graded', 'actual': 10}]
+    alternatives = [{'player_id': 'b', 'status': 'graded', 'actual': 20}, {'player_id': 'c', 'status': 'graded', 'actual': 22}]
+    result = decision_impact(record, chosen, alternatives)
+    assert result['max_single_swap_regret'] == 12 and result['graded_comparison_count'] == 2
+    assert 'not_additive_or_causal' in result['scope']
+    alternatives[1]['status'] = 'missing_player_result'
+    assert decision_impact(record, chosen, alternatives)['graded_comparison_count'] == 1
+    assert decision_impact({**record, 'action': 'trade'}, chosen, alternatives)['status'] == 'transaction_player_scores_only'
+
+
+def test_pickup_freezes_already_owned_hold_option_and_excludes_unverified_candidates():
+    data, league, request, games = fixture('pickup')
+    record = freeze(data, league, request, games, now=NOW)
+    assert len(record['alternatives']) == 1
+    assert record['alternatives'][0]['candidate']['player_id'] == 'mine'
+    assert record['alternatives'][0]['candidate']['role'] == 'retain_instead_of_pickup'

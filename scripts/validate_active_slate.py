@@ -39,7 +39,7 @@ def validate_rows(rows, kind):
     return sorted(errors)
 
 
-async def validate(api_url, dashboard_url, rounds=5):
+async def validate(api_url, dashboard_url, rounds=5, *, api_token=None):
     if not 1 <= rounds <= 10:
         raise ValueError('rounds must be 1..10')
     limit = asyncio.Semaphore(3)
@@ -49,14 +49,21 @@ async def validate(api_url, dashboard_url, rounds=5):
                 started = time.monotonic()
                 result = {'path': path, 'kind': kind, 'errors': []}
                 try:
-                    async with client.stream('GET', origin+path) as response:
+                    # Send the private service credential only to the API.
+                    # Dashboard Cloudflare credentials belong to the browser.
+                    headers = {'Authorization': 'Bearer ' + api_token} if api_token and origin == api_url else {}
+                    async with client.stream('GET', origin+path, headers=headers) as response:
                         body = bytearray()
                         async for chunk in response.aiter_bytes():
                             body.extend(chunk)
                             if len(body) > 4*1024*1024:
                                 raise ValueError('response_exceeds_4MiB')
                         result.update(status=response.status_code, bytes=len(body))
-                        if response.status_code != 200:
+                        if kind == 'page' and response.status_code in (401, 403):
+                            result['browser_verification'] = 'authentication_required'
+                        elif kind == 'page' and 300 <= response.status_code < 400:
+                            result['browser_verification'] = 'redirect_requires_browser'
+                        elif response.status_code != 200:
                             result['errors'].append('http_error')
                         elif kind in ('props', 'signals'):
                             rows = json.loads(body)
@@ -87,14 +94,17 @@ async def validate(api_url, dashboard_url, rounds=5):
             errors.append('p95_exceeds_5s')
         minimum = min((r.get('actionable', 0) for r in rows), default=0)
         summary[path] = {'requests': len(rows), 'p95_seconds': p95,
+            'http_status_codes': sorted({r['status'] for r in rows if 'status' in r}),
             'max_bytes': max(r.get('bytes', 0) for r in rows), 'errors': errors,
             'minimum_actionable': minimum if rows[0]['kind'] != 'page' else None,
-            'status': 'failed' if errors else 'awaiting_live_quotes' if rows[0]['kind'] != 'page' and not minimum else 'passed'}
+            'status': 'failed' if errors else 'browser_verification_required' if any(r.get('browser_verification') for r in rows)
+                      else 'awaiting_live_quotes' if rows[0]['kind'] != 'page' and not minimum else 'passed'}
     states = {r['status'] for r in summary.values()}
     return {'checked_at': datetime.now(timezone.utc).isoformat(), 'concurrency': 3,
-        'status': 'failed' if 'failed' in states else 'partial_awaiting_live_quotes' if 'awaiting_live_quotes' in states else 'passed',
+        'status': 'failed' if 'failed' in states else 'partial_browser_verification_required' if 'browser_verification_required' in states
+                  else 'partial_awaiting_live_quotes' if 'awaiting_live_quotes' in states else 'passed',
         'routes': summary,
-        'note': 'Point-in-time validation, not a profitability claim. Empty offer sets do not pass active-slate coverage.'}
+        'note': 'Point-in-time validation, not a profitability claim. Empty offer sets do not pass active-slate coverage. Protected or redirected dashboard pages require a separate authenticated browser check.'}
 
 
 if __name__ == '__main__':
@@ -103,4 +113,6 @@ if __name__ == '__main__':
     parser.add_argument('--dashboard-url', default='http://fantasy-edge-grading-preview:3000')
     parser.add_argument('--rounds', type=int, default=5)
     args = parser.parse_args()
-    print(json.dumps(asyncio.run(validate(args.api_url, args.dashboard_url, args.rounds)), indent=2))
+    from config.settings import get_settings
+    print(json.dumps(asyncio.run(validate(args.api_url, args.dashboard_url, args.rounds,
+        api_token=get_settings().fantasy_api_token)), indent=2))

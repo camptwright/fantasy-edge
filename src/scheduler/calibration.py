@@ -180,7 +180,9 @@ def evaluate_models():
 @celery_app.task(name='fantasy.validate_active_slate', soft_time_limit=240, time_limit=300)
 def validate_active_slate():
     from scripts.validate_active_slate import validate
-    report = asyncio.run(validate('http://api:8000', 'http://dashboard:3000', rounds=3))
+    from config.settings import get_settings
+    report = asyncio.run(validate('http://api:8000', 'http://dashboard:3000', rounds=3,
+        api_token=get_settings().fantasy_api_token))
     return {'status': report['status'], 'archive': archive('active-slate-validation', report)}
 
 

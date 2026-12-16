@@ -20,6 +20,20 @@ export function EngineCells({ player, first, count }: { player: PlayerDetail; fi
   </td>)}</>;
 }
 
+export function specialistAvailable(player: PlayerDetail) {
+  return ['K','DEF','DST'].includes(player.position ?? '') && player.specialist_ros_research?.status === 'research_candidate'
+    && !!player.specialist_ros_research.weeks?.length;
+}
+
+export function SpecialistCells({player,first,count}: {player:PlayerDetail;first:number;count:number}) {
+  return <>{Array.from({length:count},(_,i)=> {
+    const week=first+i, cell=player.specialist_ros_research?.weeks?.find(w=>w.week===week);
+    return <td key={week} className="px-0.5 py-1.5 text-center">{cell
+      ? <span className="inline-block min-w-10 rounded border border-amber-800 px-1.5 py-1 text-xs tabular-nums text-amber-200" title={`W${week} · constant-role specialist history research, not promoted${cell.kickoff ? '' : ' · kickoff not announced'}`}>{cell.points.toFixed(1)}{!cell.kickoff && <span aria-label="kickoff pending">*</span>}</span>
+      : <span className="text-xs text-slate-600" title="No bound scheduled game in specialist research; not a zero">—</span>}</td>;
+  })}</>;
+}
+
 export function engineFirstWeek(overview: Overview) {
   const weeks = overview.comparison_players.flatMap(p => p.engine_weeks.map(w => w.week));
   return weeks.length ? Math.min(...weeks) : overview.week ?? 1;
@@ -29,7 +43,7 @@ export function engineFirstWeek(overview: Overview) {
 export function WorkspaceOutlook({ overview }: { overview: Overview }) {
   const first = engineFirstWeek(overview), count = 5;
   const players = [...overview.roster_players].sort(byPosition);
-  const modeled = players.filter(p => p.engine_status === "research" || p.engine_status === "research_partial_scoring");
+  const modeled = players.filter(p => p.engine_status === "research" || p.engine_status === "research_partial_scoring" || specialistAvailable(p));
   return <section className="mt-8" aria-label="Roster outlook">
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
       <h2 className="text-lg font-semibold">Roster outlook <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
@@ -47,12 +61,15 @@ export function WorkspaceOutlook({ overview }: { overview: Overview }) {
           <th scope="row" className="max-w-[12rem] px-3 py-1.5 text-left font-normal">
             <a href={playerProfileHref(overview.league_id, p.player_id)} className="block truncate font-medium hover:text-emerald-300 hover:underline">{p.name}</a>
             <span className="text-[11px] text-slate-500">{p.position ?? "?"} · {p.team ?? "FA"}{p.injury_status ? <span className="text-amber-300"> · {p.injury_status}</span> : null}</span>
+            {specialistAvailable(p) && <span className="block text-[10px] text-amber-200">Specialist history research · {p.specialist_ros_research?.games} observed games</span>}
           </th>
           {p.engine_status.startsWith("research") ? <EngineCells player={p} first={first} count={count} />
-            : <td colSpan={count} className="px-2 text-center text-xs text-slate-600">{p.engine_status === "position_not_modeled" ? "K/DEF not modeled" : "No engine research"}</td>}
-          <td className="px-3 text-right tabular-nums">{pts(p.engine_ros_points)}<span className="block text-[10px] text-slate-500">{p.engine_ros_games ? `${p.engine_ros_games} g` : ""}</span></td>
+            : specialistAvailable(p) ? <SpecialistCells player={p} first={first} count={count} />
+            : <td colSpan={count} className="px-2 text-center text-xs text-slate-600">{['K','DEF','DST'].includes(p.position ?? '') ? 'Specialist history incomplete' : "No engine research"}</td>}
+          <td className="px-3 text-right tabular-nums">{pts(specialistAvailable(p) ? p.specialist_ros_research?.conditional_ros_points : p.engine_ros_points)}<span className="block text-[10px] text-slate-500">{specialistAvailable(p) ? `${p.specialist_ros_research?.remaining_games} g · conditional` : p.engine_ros_games ? `${p.engine_ros_games} g` : ""}</span></td>
         </tr>)}</tbody>
       </table>
     </div>}
+    {players.some(specialistAvailable) && <p className="mt-2 text-xs text-amber-200/80">Amber K/DST estimates use existing league-scored history, held constant per game and conditional on playing. They are not promoted engine forecasts or injury-return probabilities. * Kickoff not announced. Missing cells are not zero.</p>}
   </section>;
 }

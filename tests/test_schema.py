@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import text
 
 EXPECTED_TABLES = {
+    'fantasy_never_drop',
     "fantasy_scope_revisions",
     "fantasy_checkpoint_scopes",
     "fantasy_input_revision",

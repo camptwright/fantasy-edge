@@ -1,5 +1,6 @@
 import { fantasyApi } from "@/lib/fantasy-api";
 import type { EngineQualification, QualificationTrack } from "@/lib/workspace-api.generated";
+import { WorkspaceServedEvidence, type ResearchEvidence } from '@/components/WorkspaceServedEvidence';
 
 type Calibration = { reports: { sport: string; market: string; sample_size: number; brier_score: number | null; passed_gate: boolean; evaluated_at: string }[] };
 type Evaluation = { status: string; operationally_fresh?: boolean; completed_today_utc?: boolean };
@@ -36,18 +37,20 @@ function Progress({ track }: { track: QualificationTrack }) {
 
 /** Native Research summary: fantasy engine qualification, calibration gates and lab governance. */
 export async function WorkspaceResearch() {
-  const [engine, calibration, evaluation, governance] = await Promise.all([
+  const [engine, calibration, evaluation, governance, evidence] = await Promise.all([
     fantasyApi<EngineQualification>("/api/v2/fantasy/engine-qualification", 5000), fantasyApi<Calibration>("/calibration", 5000),
-    fantasyApi<Evaluation>("/calibration/evaluation-status", 5000), fantasyApi<Governance>("/experiments/nfl-predictor/governance", 5000)]);
+    fantasyApi<Evaluation>("/calibration/evaluation-status", 5000), fantasyApi<Governance>("/experiments/nfl-predictor/governance", 5000),
+    fantasyApi<ResearchEvidence>('/api/v2/fantasy/research-evidence',5000)]);
   const passed = calibration?.reports.filter(r => r.passed_gate).length;
   return <div className="space-y-8">
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {([["Calibration gates passed", calibration ? `${passed} / ${calibration.reports.length}` : "—", "Walk-forward backtests by sport and market"],
         ["Daily evaluation", evaluation ? label(evaluation.status) : "—", evaluation ? (evaluation.operationally_fresh ? "Fresh today" : "Not fresh") : "Status unavailable"],
         ["NFL lab forecasts", governance?.review?.forecast_count != null ? String(governance.review.forecast_count) : "—", governance ? label(governance.status) : "Governance unavailable"],
-        ["Fantasy engine", engine ? (engine.tracks.some(t => t.eligible_for_owner_review) ? "Review ready" : "Research only") : "—", "Sleeper projections remain the decision baseline"]] as const).map(([k, v, sub]) =>
+        ["Fantasy engine", engine ? (engine.tracks.some(t => t.eligible_for_owner_review) ? "Review ready" : "Owner override") : "—", "Eligible provider/v2 blend; qualification tracked separately"]] as const).map(([k, v, sub]) =>
         <div key={k} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4"><dt className="text-xs text-slate-400">{k}</dt><dd className="mt-1 text-xl font-semibold capitalize tabular-nums">{v}</dd><dd className="mt-1 text-[11px] text-slate-500">{sub}</dd></div>)}
     </dl>
+    <WorkspaceServedEvidence evidence={evidence}/>
     <section aria-label="Fantasy engine qualification">
       <h2 className="text-lg font-semibold">Fantasy projection qualification</h2>
       <p className="mt-1 text-xs text-slate-500">{engine?.note ?? "Qualification service unavailable. This is a connection error, not a failed model."}</p>

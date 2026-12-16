@@ -12,6 +12,11 @@ from src.services.forecast_evidence import digest
 
 
 def recipe():
+    from src.services.sealed_source_cache import recipe as cached_recipe
+    return cached_recipe('fantasy-read-model',_recipe)
+
+
+def _recipe():
     from src.services.model_version import semantic_hash
     root=Path(__file__).parent
     files=list(root.glob('fantasy_*.py'))+[root/'roster_stat_model.py',root/'player_identity.py',

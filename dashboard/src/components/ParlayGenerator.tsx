@@ -4,7 +4,7 @@ import { american, bookLabel, percent, signedPct, statLabel, type Parlay, type P
 
 const EXAMPLES = ["Safe 3-leg parlay, overs only", "4 leg value parlay on receivers", "Same-game parlay for the Chiefs game", "2 leg unders on rushing yards"];
 const STATUS: Record<string, string> = {
-  no_board: "No current props on the board yet. Books post most NFL props midweek.",
+  no_board: "No eligible current props in the collected feeds. Check provider coverage and quotas in Settings.",
   no_candidates: "No props match that request. Try fewer filters.",
   constraints_unmet: "Not enough legs at a single book for that request (a parlay must be placed at one book). Try fewer legs or allow same-game legs.",
 };

@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { IntentLink } from "@/components/IntentLink";
 import { SnapshotRetry, SnapshotWindow } from "@/components/SnapshotWindow";
 import { WorkspaceMatchup } from "@/components/WorkspaceMatchup";
 import { WorkspaceRoster } from "@/components/WorkspaceRoster";
 import { WorkspaceResearchStatus } from "@/components/WorkspaceResearchStatus";
 import { WorkspaceDecisionHistory } from "@/components/WorkspaceDecisionHistory";
+import { WorkspaceChangeBrief } from "@/components/WorkspaceChangeBrief";
 import { WorkspaceLineupReview } from "@/components/WorkspaceLineupReview";
 import { WorkspaceDailyBrief } from "@/components/WorkspaceDailyBrief";
 import { WorkspaceComparison } from "@/components/WorkspaceComparison";
@@ -16,12 +19,10 @@ import { QuickActions, PositionStrength } from "@/components/WorkspaceHomeExtras
 import { WorkspaceMarkets } from "@/components/WorkspaceMarkets";
 import { WorkspaceProps } from "@/components/WorkspaceProps";
 import { WorkspaceAllLeagues } from "@/components/WorkspaceAllLeagues";
-import { WorkspaceTradeIdeas } from "@/components/WorkspaceTradeIdeas";
 import { WorkspacePositionLadder } from "@/components/WorkspacePositionLadder";
-import { SeasonTiles, WorkspaceStandings } from "@/components/WorkspaceStandings";
 import { WorkspaceAreTheyPlaying } from "@/components/WorkspaceAreTheyPlaying";
 import { WorkspaceLeagueAnalyzer } from "@/components/WorkspaceLeagueAnalyzer";
-import { WorkspaceRecap } from "@/components/WorkspaceRecap";
+import { WorkspaceSecondary } from "@/components/WorkspaceSecondary";
 import type { Recap, StandingsView, TradeIdeas } from "@/lib/workspace-api.generated";
 import { WorkspaceResearch } from "@/components/WorkspaceResearch";
 import { WorkspaceSettings } from "@/components/WorkspaceSettings";
@@ -58,7 +59,11 @@ function Tool({ href, title, detail }: { href: string; title: string; detail: st
   </Link>;
 }
 
-export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ view?: string; league?: string; tool?: string; player?: string; compare?: string; week?: string; sport?: string; horizon?:string }> }) {
+function PanelLoading() {
+  return <p role="status" className="mb-4 rounded-xl border border-slate-800 p-4 text-sm text-slate-400">Loading the league panel…</p>;
+}
+
+export default async function WorkspacePage({ searchParams }: { searchParams: Promise<{ view?: string; league?: string; tool?: string; player?: string; compare?: string; week?: string; sport?: string; horizon?:string; start?:string }> }) {
   const query = await searchParams;
   const view = workspaceView(query.view);
   const tool = fantasyTool(query.tool);
@@ -77,15 +82,17 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
   if (query.player) options.set('player',query.player);
   if (query.compare) options.set('compare',query.compare);
   if (['2','3','4'].includes(query.horizon ?? '')) options.set('horizon',query.horizon!);
-  const overview = selected ? hydrateOverview(await fantasyApi<Overview>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/view?${options}`, 3000)) : null;
+  if (tool==='waivers' && query.start==='next') options.set('start','next');
+  const overviewPending = selected ? fantasyApi<Overview>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/view?${options}`, 3000) : Promise.resolve(null);
   const league = selected?.league_id ?? query.league;
-  const wantsStandings = (view === "today" || (view === "fantasy" && (tool === "overview" || tool === "league"))) && !!selected && overview?.status === "snapshot_available";
-  const standings = wantsStandings ? await fantasyApi<StandingsView>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected!.league_id)}/standings`, 4000) : null;
+  const wantsStandings = (view === "today" || (view === "fantasy" && (tool === "overview" || tool === "league"))) && !!selected;
+  const standings = wantsStandings ? fantasyApi<StandingsView>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected!.league_id)}/standings`, 4000) : Promise.resolve(null);
   const recapWeek = /^\d{1,2}$/.test(query.week ?? "") ? `?week=${query.week}` : "";
-  const recap = view === "fantasy" && tool === "recap" && selected && overview?.status === "snapshot_available"
-    ? await fantasyApi<Recap>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/recap${recapWeek}`, 4000) : null;
-  const ideas = view === "fantasy" && tool === "trade" && selected && overview?.status === "snapshot_available"
-    ? await fantasyApi<TradeIdeas>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/trade-ideas`, 4000) : null;
+  const recap = view === "fantasy" && tool === "recap" && selected
+    ? fantasyApi<Recap>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/recap${recapWeek}`, 4000) : Promise.resolve(null);
+  const ideas = view === "fantasy" && tool === "trade" && selected
+    ? fantasyApi<TradeIdeas>(`/api/v2/fantasy/leagues/${encodeURIComponent(selected.league_id)}/trade-ideas`, 4000) : Promise.resolve(null);
+  const overview = hydrateOverview(await overviewPending);
   const ready = overview?.status === "snapshot_available";
   const title = all ? "All leagues" : view === "fantasy" ? (tool === "player" ? "Player" : FANTASY_TOOLS.find(item => item.id === tool)?.label) : TITLES[view];
   const href = (id: string) => view === "fantasy" ? fantasyToolHref(tool === "player" ? "team" : tool, id) : workspaceHref(view, id);
@@ -102,10 +109,10 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
         </div>}
       </header>
       {fantasy ? <>
-        {leagues.length > 1 && <nav aria-label="Select league" className="workspace-scrollbar mt-5 flex gap-2 overflow-x-auto">{view === "today" && <a href={workspaceHref("today", "all")} aria-current={all ? "page" : undefined}
-          className={`flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm ${all ? "border-emerald-500 bg-emerald-500/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-slate-500"}`}>All leagues</a>}{leagues.map(item => <a key={item.league_id} href={href(item.league_id)} aria-current={selected?.league_id === item.league_id ? "page" : undefined}
-          className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${selected?.league_id === item.league_id ? "border-emerald-500 bg-emerald-500/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-slate-500"}`}>{item.name}<span className="text-[10px] uppercase text-slate-500">{item.platform}</span></a>)}</nav>}
-        {view === "fantasy" && <nav aria-label="Fantasy tools" className="workspace-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-slate-800 lg:hidden">{FANTASY_TOOLS.map(item => <a key={item.id} href={fantasyToolHref(item.id, league)} aria-current={tool === item.id ? "page" : undefined} className={`min-h-11 shrink-0 border-b-2 px-3 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${tool === item.id ? "border-emerald-400 text-emerald-300" : "border-transparent text-slate-400 hover:text-slate-100"}`}>{item.label}</a>)}</nav>}
+        {leagues.length > 1 && <nav aria-label="Select league" className="workspace-scrollbar mt-5 flex gap-2 overflow-x-auto">{view === "today" && <IntentLink href={workspaceHref("today", "all")} aria-current={all ? "page" : undefined}
+          className={`flex min-h-10 shrink-0 items-center rounded-full border px-4 text-sm ${all ? "border-emerald-500 bg-emerald-500/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-slate-500"}`}>All leagues</IntentLink>}{leagues.map(item => <IntentLink key={item.league_id} href={href(item.league_id)} aria-current={selected?.league_id === item.league_id ? "page" : undefined}
+          className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${selected?.league_id === item.league_id ? "border-emerald-500 bg-emerald-500/10 text-emerald-200" : "border-slate-700 text-slate-300 hover:border-slate-500"}`}>{item.name}<span className="text-[10px] uppercase text-slate-500">{item.platform}</span></IntentLink>)}</nav>}
+        {view === "fantasy" && <nav aria-label="Fantasy tools" className="workspace-scrollbar mt-4 flex gap-1 overflow-x-auto border-b border-slate-800 lg:hidden">{FANTASY_TOOLS.map(item => <IntentLink key={item.id} href={fantasyToolHref(item.id, league)} aria-current={tool === item.id ? "page" : undefined} className={`min-h-11 shrink-0 border-b-2 px-3 py-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${tool === item.id ? "border-emerald-400 text-emerald-300" : "border-transparent text-slate-400 hover:text-slate-100"}`}>{item.label}</IntentLink>)}</nav>}
         {all ? <div className="mt-6"><WorkspaceAllLeagues items={allItems} /></div> : !selected ? <section role="status" className="my-6 rounded-xl border border-amber-800 p-5">
           <h2 className="font-semibold">{leagueData === null ? "League service unavailable" : query.league ? "Requested league is unavailable" : "No NFL leagues synced"}</h2>
           <p className="mt-2 text-sm text-slate-300">{leagueData === null ? "This is a connection or service error, not an empty roster. Try again or check Operations." : "Choose an available NFL league or check league sync in Settings."}</p>
@@ -115,9 +122,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           <SnapshotRetry />
         </section> : <div className="mt-6">
           <SnapshotWindow expiresAt={overview.expires_at}>
-            {(view === 'today' || tool === 'overview') && <><SeasonTiles standings={standings} /><WorkspaceMatchup overview={overview} /><WorkspaceAreTheyPlaying overview={overview} /><QuickActions overview={overview} /><WorkspaceDailyBrief overview={overview} /><PositionStrength overview={overview} /><WorkspaceOutlook overview={overview} /></>}
-            {view === 'fantasy' && tool === 'recap' && <WorkspaceRecap recap={recap} league={overview.league_id} />}
-            {view === 'fantasy' && tool === 'league' && <div className="space-y-8"><WorkspaceStandings standings={standings} /><WorkspaceLeagueAnalyzer overview={overview} /><PositionStrength overview={overview} /></div>}
+            {(view === 'today' || tool === 'overview') && <><Suspense fallback={<PanelLoading />}><WorkspaceSecondary kind="season" pending={standings} generation={overview.generated_at} league={overview.league_id} /></Suspense><WorkspaceMatchup overview={overview} /><WorkspaceAreTheyPlaying overview={overview} /><QuickActions overview={overview} /><WorkspaceChangeBrief leagueId={overview.league_id} generation={overview.generated_at} /><WorkspaceDailyBrief overview={overview} /><PositionStrength overview={overview} /><WorkspaceOutlook overview={overview} /></>}
+            {view === 'fantasy' && tool === 'recap' && <Suspense fallback={<PanelLoading />}><WorkspaceSecondary kind="recap" pending={recap} generation={overview.generated_at} league={overview.league_id} /></Suspense>}
+            {view === 'fantasy' && tool === 'league' && <div className="space-y-8"><Suspense fallback={<PanelLoading />}><WorkspaceSecondary kind="standings" pending={standings} generation={overview.generated_at} league={overview.league_id} /></Suspense><WorkspaceLeagueAnalyzer overview={overview} /><PositionStrength overview={overview} /></div>}
             {view === 'fantasy' && tool === 'startsit' && <WorkspaceStartSit key={league} overview={overview} />}
             {view === 'fantasy' && tool === 'team' && <WorkspaceAreTheyPlaying overview={overview} />}
             {view === 'fantasy' && tool === 'team' && <WorkspaceRoster overview={overview} section="team" />}
@@ -127,12 +134,14 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             {view === 'fantasy' && tool === 'player' && <WorkspacePlayerProfile overview={overview} playerId={query.player} />}
             {view === 'fantasy' && tool === 'journal' && <WorkspaceDecisionHistory key={league} overview={overview} />}
             {view === 'fantasy' && tool === 'players' && <div className="mt-6"><WorkspaceComparison key={`${league}:${query.player}:${query.compare}`} leagueId={overview.league_id} generatedAt={overview.generated_at} players={overview.comparison_players} initialPlayer={query.player} initialCompare={query.compare} lineup={{available:overview.lineup_changes.status === 'available', current:overview.matchup.mine?.starters.flatMap(p=>p.player_id?[p.player_id]:[]) ?? [], candidate:overview.starters.flatMap(p=>p.player_id?[p.player_id]:[]), reason:overview.lineup_changes.reason}} /></div>}
-            {view === 'fantasy' && tool === 'trade' && <div className="mt-6 space-y-6"><WorkspaceTradeIdeas ideas={ideas} league={overview.league_id} /><WorkspaceTrade key={league} overview={researchContext(overview)} /></div>}
+            {view === 'fantasy' && tool === 'trade' && <div className="mt-6 space-y-6"><Suspense fallback={<PanelLoading />}><WorkspaceSecondary kind="trade" pending={ideas} generation={overview.generated_at} league={overview.league_id} /></Suspense><WorkspaceTrade key={league} overview={researchContext(overview)} /></div>}
             {view==='fantasy' && (tool==='waivers'||tool==='players') && <details className="mt-6 rounded-xl border border-slate-800 p-4"><summary className="cursor-pointer text-sm text-slate-400">Model testing and coverage evidence</summary><WorkspaceResearchStatus research={overview.research}/></details>}
+            {view==='fantasy' && tool==='waivers' && overview.engine_waivers?.status==='updating' && <SnapshotRetry />}
           </SnapshotWindow>
         </div>}
       </> : <>
         <div className="mt-6">{view === "props" ? <WorkspaceProps sport={query.sport === "ncaaf" || query.sport === "nba" ? query.sport : "nfl"} /> : view === "markets" ? <WorkspaceMarkets /> : view === "research" ? <WorkspaceResearch /> : <WorkspaceSettings />}</div>
+        <SnapshotRetry everyMs={view === "research" ? 300000 : 60000} />
         {!!panels[view].length && <><h2 className="mt-8 text-lg font-semibold">Full tools</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">{panels[view].map(([path, title, detail]) => <Tool key={path} href={path.startsWith("/fantasy") ? fantasyHref(path, league) : path} title={title} detail={detail} />)}</div></>}
       </>}

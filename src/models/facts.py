@@ -179,6 +179,7 @@ class PlayerPropLine(Base, UUIDPrimaryKey):
 class PlayerGameStat(Base, UUIDPrimaryKey):
     __tablename__ = "player_game_stats"
     __table_args__ = (
+        Index('ix_player_game_stats_game_player_stat','game_id','player_id','stat_type'),
         UniqueConstraint(
             "player_id", "game_id", "stat_type", name="uq_player_game_stat"
         ),

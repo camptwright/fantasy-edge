@@ -334,10 +334,22 @@ class Starter(BaseModel):
     position: str | None = None
 
 
+class EmptySlotOptions(BaseModel):
+    slot: str
+    candidates: list[Starter] = Field(default_factory=list)
+
+
 class MatchupSide(BaseModel):
     name: str
     recorded_points: float | None = None
     pregame_points: float | None = None
+    provider_subtotal: float | None = None
+    provider_covered: int = 0
+    provider_slots: int = 0
+    engine_offense_points: float | None = None
+    engine_offense_covered: int = 0
+    engine_offense_slots: int = 0
+    empty_slot_options: list[EmptySlotOptions] = Field(default_factory=list)
     starters: list[Starter] = Field(default_factory=list)
     # Hindsight: the best lineup from this roster's recorded points so far.
     optimal_points: float | None = None
@@ -413,7 +425,34 @@ def decision_context(data: dict, by_id: dict, candidate: list[Starter]):
                      if r.get('roster_id') == row.get('roster_id')), None)
         best, optimal = hindsight(row, by_id, data.get('roster_positions', []))
         actual = finite_points(row.get('points'))
+        provider=[finite_points(by_id.get(p.player_id,{}).get('provider_points',by_id.get(p.player_id,{}).get('weekly_points'))) for p in entries]
+        offense=[by_id[p.player_id] for p in entries if p.player_id in by_id and by_id[p.player_id].get('position') in ('QB','RB','WR','TE')]
+        engine=[finite_points((p.get('engine') or {}).get('week_points')) for p in offense
+                if (p.get('engine') or {}).get('status') in ('research','research_partial_scoring')]
+        engine=[v for v in engine if v is not None]
+        known=[v for v in provider if v is not None]
+        from src.services.fantasy_decision_models import FLEX
+        roster=next((r for r in data.get('rosters',[]) if r.get('roster_id')==row.get('roster_id')),{})
+        options=[]
+        for entry in entries:
+            if entry.player_id is not None:continue
+            eligible=[]
+            for pid in map(str,roster.get('player_ids',[])):
+                p=by_id.get(pid,{})
+                if (pid in map(str,ids) or p.get('locked') is not False or p.get('_reserve_slot')
+                    or p.get('roster_ids')!=[row.get('roster_id')]
+                    or p.get('position') not in FLEX.get(entry.slot,{entry.slot})
+                    or finite_points(p.get('decision_points')) is None
+                    or (p.get('game_availability') or {}).get('hold_recommendation')):continue
+                from src.services.availability_status import confirmed_absent,normalize_status
+                if confirmed_absent(p.get('injury_status')) or normalize_status(p.get('injury_status'))=='DOUBTFUL':continue
+                eligible.append(Starter(slot=entry.slot,player_id=pid,name=p.get('name') or 'Player',
+                    position=p.get('position'),points=p['decision_points'],source=p.get('decision_source','unknown')))
+            options.append(EmptySlotOptions(slot=entry.slot,candidates=sorted(eligible,key=lambda p:(-p.points,p.player_id))))
         return MatchupSide(name=name or fallback, recorded_points=actual,
+            empty_slot_options=options,
+            provider_subtotal=sum(known) if known else None,provider_covered=len(known),provider_slots=len(entries),
+            engine_offense_points=sum(engine) if engine else None,engine_offense_covered=len(engine),engine_offense_slots=len(offense),
             pregame_points=finite_points(matchup.get(projection)) if matchup.get('status') == 'pregame_candidate' else None,
             starters=entries, optimal_points=best, optimal=optimal,
             start_sit_accuracy=round(actual / best, 4) if actual is not None and best else None)
@@ -528,6 +567,13 @@ class DistributionEvidence(BaseModel):
     scope: str = 'historical_variability_not_ros_or_prospective_validation'
 
 
+class SpecialistWeek(BaseModel):
+    week: int
+    points: float
+    kickoff: str | None = None
+    game_id: str
+
+
 class SpecialistResearch(BaseModel):
     status: str
     points: float | None = None
@@ -536,6 +582,9 @@ class SpecialistResearch(BaseModel):
     remaining_games: int = 0
     horizon_status: str
     scope: str
+    recipe: str | None = None
+    scoring_hash: str | None = None
+    weeks: list[SpecialistWeek] = Field(default_factory=list)
     serving_promoted: Literal[False] = False
 
 
@@ -800,6 +849,8 @@ class EngineWaivers(BaseModel):
     # Your IR/taxi players: never suggested as drops (each add is re-solved without them).
     protected: list[PlayerDetail] = Field(default_factory=list)
     horizon_weeks: int = 2
+    start_mode: Literal['current','next'] = 'current'
+    start_week: int | None = None
     thresholds: WaiverThresholds = Field(default_factory=WaiverThresholds)
     coverage_blockers: list[WaiverCoverageBlocker] = Field(default_factory=list)
     tier_rule: str = ('priority: adds >= 15 starting-lineup points over the selected horizon; consider: >= 5; '
@@ -851,7 +902,7 @@ class OutcomeView(BaseModel):
     assumptions: list[str] = Field(default_factory=list)
 
 
-def outcome_context(data: dict, by_id: dict) -> OutcomeView:
+def outcome_context(data: dict, by_id: dict, *, selected_ranges=None) -> OutcomeView:
     stored = data.get('outcome_simulation') or {}
     model = stored.get('model') or {}
     matchups = ((model.get('validation') or {}).get('matchups') or {})
@@ -859,7 +910,20 @@ def outcome_context(data: dict, by_id: dict) -> OutcomeView:
         blend_status=model.get('blend_status'), validation_matchups=matchups.get('n'),
         validation_brier=(matchups.get('correlated') or {}).get('brier'),
         coin_flip_brier=(matchups.get('coin') or {}).get('brier'), assumptions=stored.get('assumptions', []),
-        blockers=[f"{b.get('name')}: {str(b.get('reason')).replace('_', ' ')}" for b in stored.get('blockers', [])])
+        blockers=[f"{b.get('name')}: {str(b.get('reason')).replace('_', ' ')}" for b in stored.get('blockers', [])
+                  if b.get('player_id') not in ('0','',0)])
+    slots=[s for s in data.get('roster_positions',[]) if s not in ('BN','IR','TAXI')]
+    empty_slots=False
+    for side,label in (('mine','Your'),('opponent','Opponent')):
+        row=(data.get('matchup_rosters') or {}).get(side)
+        if not row:continue
+        ids=row.get('starters',[])
+        for index,slot in enumerate(slots):
+            if index>=len(ids) or ids[index] in (None,'','0',0):
+                empty_slots=True
+                view.blockers.append(f'{label} {slot} slot is empty; select a starter on your fantasy platform')
+    if empty_slots and view.status=='estimated_research':
+        view.status='withheld';view.reason='empty_lineup_slots'
     if view.status != 'estimated_research':
         return view
     current = stored.get('current') or {}
@@ -878,7 +942,8 @@ def outcome_context(data: dict, by_id: dict) -> OutcomeView:
     view.known_final_starters = sum((stored.get('player_ranges') or {}).get(pid, {}).get('basis') == 'final_recorded'
                                     for pid in starters)
     view.player_ranges = {pid: PlayerRange(**{k: v if k in ('basis', 'density') else finite_points(v) for k, v in r.items()})
-                          for pid, r in (stored.get('player_ranges') or {}).items()}
+                          for pid, r in (stored.get('player_ranges') or {}).items()
+                          if selected_ranges is None or pid in selected_ranges}
     return view
 
 
@@ -909,7 +974,7 @@ def player_detail(player: dict) -> PlayerDetail:
                 and history.get('status') == 'candidate' and not history.get('missing_scoring_keys')
                 and player.get('identity_status') == 'exact')
     return PlayerDetail(player_id=str(player['player_id']), name=player.get('name') or 'Unresolved player',
-        specialist_ros_research=player.get('specialist_ros_research'),
+        specialist_ros_research=specialist_detail(player),
         position=player.get('position'), team=player.get('team'),
         points=finite_points(player.get('decision_points')), source=player.get('decision_source', 'unknown'),
         locked=player.get('locked') is not False, injury_status=player.get('injury_status'),
@@ -954,6 +1019,26 @@ def player_detail(player: dict) -> PlayerDetail:
         game_log=[GameLogWeek(week=r['week'], points=r['points'])
                   for r in (player.get('distribution_evidence') or {}).get('evidence', [])
                   if isinstance(r.get('week'), int) and finite_points(r.get('points')) is not None])
+
+
+def specialist_detail(player: dict) -> dict | None:
+    """Expose existing league-scored research against known fixture weeks.
+
+    Unknown kickoff times stay unknown. This never supplies engine/decision
+    points, a new forecast, a return-to-play assumption, or a model promotion.
+    """
+    raw=player.get('specialist_ros_research')
+    if not isinstance(raw,dict):return None
+    result={**raw,'weeks':[]}
+    if (player.get('position') not in ('K','DEF','DST') or raw.get('status')!='research_candidate'
+        or finite_points(raw.get('points')) is None
+        or raw.get('horizon_status') not in ('complete_dated_schedule','complete_schedule_unknown_kickoffs')):return result
+    games=player.get('next_games') or []
+    if (len(games)!=raw.get('remaining_games') or len({g.get('week') for g in games})!=len(games)
+        or any(type(g.get('week')) is not int or not 1<=g['week']<=18 or not g.get('id') or g.get('status')!='scheduled' for g in games)):return result
+    result['weeks']=[{'week':g['week'],'points':raw['points'],'kickoff':g.get('kickoff'),'game_id':str(g['id'])}
+                     for g in sorted(games,key=lambda g:g['week'])]
+    return result
 
 
 def consensus_detail(player: dict) -> dict:
@@ -1076,7 +1161,7 @@ def engine_waiver_context(data: dict, by_id: dict) -> EngineWaivers:
         from src.services.faab import bids
         shown = {(r.add.player_id, r.compare.player_id) for r in view.rows if r.add and r.compare}
         stored = [r for r in (data.get('waiver_guidance') or {}).get('rows', []) if (r.get('add_id'), r.get('drop_id')) in shown]
-        view.faab = FaabPlan(**bids(stored, faab['money'], mine[0]['roster_id'], data.get('week'),
+        view.faab = FaabPlan(**bids(stored, faab['money'], mine[0]['roster_id'], view.start_week or data.get('week'),
                                     playoff_start=faab.get('playoff_start'), history=faab.get('history')))
     trending = data.get('_trending') or {}
     owned_now = {str(pid) for r in data.get('rosters', []) for pid in r.get('player_ids', [])}
@@ -1096,7 +1181,9 @@ def _engine_waivers(data: dict, by_id: dict, mine: list) -> EngineWaivers:
                    waiver_position=mine[0].get('waiver_position'), teams=len(data.get('rosters', [])) or None,
                    waiver_clear_days=settings.get('waiver_clear_days'))
     stored = data.get('waiver_guidance') or {}
-    context.update(horizon_weeks=stored.get('horizon_weeks',2),thresholds=stored.get('thresholds',{}),
+    context.update(horizon_weeks=stored.get('horizon_weeks',2),
+        start_mode=data.get('_waiver_start_mode','current'),
+        start_week=(stored.get('weeks') or [None])[0],thresholds=stored.get('thresholds',{}),
         coverage_blockers=[{**b,'missing_players':[{'name':by_id.get(pid,{}).get('name',pid),
             'position':by_id.get(pid,{}).get('position')} for pid in b.get('missing_player_ids',[])]}
             for b in stored.get('coverage_blockers',[])],
@@ -1108,6 +1195,7 @@ def _engine_waivers(data: dict, by_id: dict, mine: list) -> EngineWaivers:
     # but never invoke the optimizer while serving a request.
     owned = {str(pid) for r in data.get('rosters', []) for pid in r.get('player_ids', [])}
     my_ids = set(map(str, mine[0].get('player_ids', []))) - set(protected)
+    my_ids -= set(data.get('_never_drop_now',data.get('never_drop',[])))
     rows = []
     for row in stored.get('rows', []):
         add, drop = by_id.get(row['add_id']), by_id.get(row['drop_id'])
@@ -1116,7 +1204,8 @@ def _engine_waivers(data: dict, by_id: dict, mine: list) -> EngineWaivers:
         gain, week_gain = finite_points(row.get('lineup_gain')), finite_points(row.get('week_gain'))
         if row.get('stream'):
             rows.append(EngineWaiverRow(add=player_detail(add), compare=player_detail(drop), week_gain=week_gain,
-                tier='stream', reasons=[f'Provider projects {week_gain:+.1f} this week over {drop.get("name")}; '
+                week=context.get('start_week'),
+                tier='stream', reasons=[f'Provider projects {week_gain:+.1f} in the selected week over {drop.get("name")}; '
                                         'K/DEF rest-of-season is not modeled.']))
             continue
         if gain is None:
@@ -1144,11 +1233,13 @@ def _engine_waivers(data: dict, by_id: dict, mine: list) -> EngineWaivers:
     return EngineWaivers(status='research', rows=rows[:20], **context)
 
 
-def roster_context(data: dict, by_id: dict):
+def roster_context(data: dict, by_id: dict, *, include_moves=True):
     mine = [r for r in data.get('rosters', []) if r.get('is_mine') is True]
     ids = set(map(str, mine[0].get('player_ids', []))) if len(mine) == 1 else set()
     roster = [player_detail(by_id[pid]) if pid in by_id else player_detail({'player_id': pid})
               for pid in sorted(ids)]
+    if not include_moves:
+        return roster, WaiverView(status='not_requested')
     stored = data.get('waivers', {})
     # moves is passed explicitly: the view is serialized with exclude_unset, and
     # appending to a default list does not mark it set, so moves were dropped.
@@ -1202,7 +1293,7 @@ def roster_context(data: dict, by_id: dict):
     return roster, view
 
 
-def comparison_context(data: dict, by_id: dict) -> list[PlayerDetail]:
+def comparison_context(data: dict, by_id: dict, *, detailed=True, selected=(), only_ids=None) -> list[PlayerDetail]:
     """Bounded checkpoint catalog, not a live free-agent lookup."""
     rosters = data.get('rosters', [])
     membership = {}
@@ -1211,8 +1302,9 @@ def comparison_context(data: dict, by_id: dict) -> list[PlayerDetail]:
             membership.setdefault(pid, []).append(roster)
     result = []
     for pid in sorted(set(by_id) | set(membership)):
+        if only_ids is not None and pid not in only_ids:continue
         raw = by_id.get(pid, {'player_id': pid})
-        player = player_detail(raw)
+        player = player_detail(raw) if detailed or pid in selected else player_summary(raw)
         owners = membership.get(pid, [])
         owner_ids = {str(r['roster_id']) for r in owners if r.get('roster_id') is not None}
         declared = raw.get('roster_ids')
@@ -1225,6 +1317,77 @@ def comparison_context(data: dict, by_id: dict) -> list[PlayerDetail]:
         player.roster_names = [r.get('name') or 'Unnamed roster' for r in owners]
         result.append(player)
     return sorted(result, key=lambda p: (p.name.casefold(), p.player_id))
+
+
+def player_summary(player: dict) -> PlayerDetail:
+    """Catalog fields only; full history/distributions are requested by identity."""
+    from src.services.availability_status import normalize_status
+    engine=player.get('engine') or {}
+    research=engine.get('status') in ('research','research_partial_scoring')
+    return PlayerDetail(player_id=str(player['player_id']),name=player.get('name') or 'Unresolved player',
+        position=player.get('position'),team=player.get('team'),
+        points=finite_points(player.get('decision_points')),source=player.get('decision_source','unknown'),
+        locked=player.get('locked') is not False,injury_status=player.get('injury_status'),
+        normalized_injury_status=normalize_status(player.get('injury_status')),
+        identity_status=(player.get('_workspace_team_identity',{}).get('status','unresolved_team')
+            if player.get('position') in ('DEF','DST') else player.get('identity_status','unknown')),
+        availability_status=availability_evidence(player),
+        game_availability_hold=(player.get('game_availability') or {}).get('hold_recommendation') is True,
+        engine_status=engine.get('status','unknown'),engine_week_points=finite_points(engine.get('week_points')) if research else None,
+        engine_ros_points=finite_points(engine.get('ros_points')) if research else None,
+        engine_ros_games=engine.get('ros_games',0) if research else 0,
+        **consensus_detail(player),sos_ros_stars=(player.get('_sos') or {}).get('ros_stars'),
+        sos_next4_stars=(player.get('_sos') or {}).get('next4_stars'),reserve_slot=player.get('_reserve_slot'),
+        play_probability=(player.get('_play') or {}).get('probability'),opponent=player.get('opponent'),
+        week_game_status=player.get('week_game_status'),week_kickoff=player.get('week_kickoff'),
+        never_drop=player.get('never_drop') is True,drop_protection=(player.get('drop_protection') or {}).get('reason'),
+        provider_week_points=finite_points(player.get('provider_points',player.get('weekly_points'))),
+        engine_v2_status=(player.get('engine_v2') or {}).get('status','unknown'),
+        engine_v2_week_points=finite_points((player.get('engine_v2') or {}).get('week_points'))
+        if (player.get('engine_v2') or {}).get('status') in ('research','research_partial_scoring') else None,
+        projection_source=player.get('projection_source','provider'))
+
+
+def tool_overview(league_id, data, tool, selected=()):
+    """Construct only requested adapters; no full-overview-then-trim work."""
+    if data is None:return overview(league_id,None)
+    from src.services.workspace_view_response import TOOLS
+    fields=TOOLS[tool]
+    evidence=data['read_model'];by_id={str(p['player_id']):p for p in data.get('players',[])}
+    result=Overview(league_id=league_id,status='snapshot_available',
+        message='Background snapshot available. Estimates are not validated probabilities or submitted lineup changes.',
+        generated_at=evidence['generated_at'],expires_at=evidence['expires_at'],week=data.get('week'),
+        model_version=data.get('model_version'),recipe_version=data.get('recipe_version'),
+        scoring_contract_hash=data.get('scoring_contract_hash'))
+    starters=[]
+    for entry in (data.get('lineup_decision') or {}).get('lineup',[]):
+        pid=str(entry['player_id']) if entry.get('player_id') is not None else None;p=by_id.get(pid,{})
+        starters.append(Starter(slot=entry['slot'],player_id=pid,name=p.get('name') or ('Unresolved player' if pid else 'Unfilled slot'),
+            points=finite_points(p.get('decision_points')),source=p.get('decision_tier','unknown'),locked=p.get('locked') is not False))
+    if 'starters' in fields:result.starters=starters
+    matchup=None
+    if fields & {'matchup','lineup_changes','late_swap'}:
+        matchup,changes=decision_context(data,by_id,starters)
+        if 'matchup' in fields:result.matchup=matchup
+        if 'lineup_changes' in fields:result.lineup_changes=changes
+    if fields & {'roster_players','waivers'}:
+        roster,waivers=roster_context(data,by_id,include_moves='waivers' in fields)
+        if 'roster_players' in fields:result.roster_players=roster
+        if 'waivers' in fields:result.waivers=waivers
+    if 'engine_waivers' in fields:result.engine_waivers=engine_waiver_context(data,by_id)
+    if 'outcomes' in fields:result.outcomes=outcome_context(data,by_id,
+        selected_ranges=set(selected) if tool=='player' else None if tool in ('team','startsit') else set())
+    if 'strength' in fields:result.strength=strength_context(data,by_id)
+    if 'comparison_players' in fields:
+        catalog=by_id if tool!='player' else {pid:by_id[pid] for pid in selected if pid in by_id}
+        result.comparison_players=comparison_context(data,catalog,detailed=False,selected=selected,
+            only_ids=set(selected) if tool=='player' else None)
+        if tool=='player':result.comparison_players=[p for p in result.comparison_players if p.player_id in selected]
+    if 'late_swap' in fields:
+        from src.services.fantasy_late_swap import plans
+        result.late_swap=LateSwapView(**plans([p.model_dump() for p in result.roster_players],
+            [p.model_dump() for p in matchup.mine.starters] if matchup and matchup.mine else []))
+    return result
 
 
 def overview(league_id: str, data: dict | None) -> Overview:
@@ -1358,28 +1521,64 @@ async def league_overview(league_id: str, response: Response, db: AsyncSession =
 @router.get('/leagues/{league_id}/view',response_model=Overview,response_model_exclude_unset=True)
 async def league_view(league_id:str,response:Response,
     tool:Literal['today','overview','team','startsit','waivers','players','player','trade','league','recap','journal']='overview',
-    player:str|None=None,compare:str|None=None,horizon:int=2,db:AsyncSession=Depends(get_db)):
+    player:str|None=None,compare:str|None=None,horizon:int=2,
+    start:Literal['current','next']='current',db:AsyncSession=Depends(get_db)):
     if horizon not in (2,3,4):raise HTTPException(422,'Choose a 2–4 week horizon')
-    result=await league_overview(league_id,response,db)
+    response.headers['Cache-Control']='no-store'
     selected=[p for p in (player,compare) if p]
     if any(len(p)>100 for p in selected):raise HTTPException(422,'Player ID too long')
-    if tool=='waivers' and horizon!=2 and result.status=='snapshot_available':
-        data=await read(db,league_id)
-        if data:
-            await attach_protected(db,league_id,data)
-            await attach_faab(db,await db.get(SleeperLeague,league_id),data)
-            data['waiver_guidance']=data.get('waiver_guidance_by_horizon',{}).get(str(horizon),{})
-            result.engine_waivers=engine_waiver_context(data,{str(p['player_id']):p for p in data.get('players',[])})
+    league=await db.get(SleeperLeague,league_id)
+    if league is None:raise HTTPException(404,'League not found')
+    if league.sport!='nfl':return Overview(league_id=league_id,status='unsupported',
+        message='The replacement fantasy workspace currently supports NFL leagues.').model_dump(mode='json')
+    data=await read(db,league_id)
+    from src.services.workspace_view_response import TOOLS,trim
+    fields=TOOLS[tool]
+    if data and tool!='recap':
+        await attach_protected(db,league_id,data)
+        if fields & {'roster_players','comparison_players','engine_waivers','waivers'}:
+            await attach_espn(db,league,data)
+            from src.services import availability_rates,schedule_strength
+            await availability_rates.attach(db,getattr(league,'platform','sleeper'),data)
+            sos=(await schedule_strength.latest(db) or {}).get('teams',{})
+            for p in data.get('players',[]):
+                row=(sos.get(str(p.get('nfl_team_id'))) or {}).get(p.get('position'))
+                if row:p['_sos']=row
+        if 'engine_waivers' in fields:
+            await attach_faab(db,league,data)
+            if league.platform=='sleeper':
+                from src.services import sleeper_trending
+                data['_trending']=(await sleeper_trending.latest(db) or {}).get('players',{})
+        if tool=='waivers':
+            from src.models.sleeper import FantasyNeverDrop
+            data['_never_drop_now']=list((await db.scalars(select(FantasyNeverDrop.player_id).where(
+                FantasyNeverDrop.league_id==league_id))).all())
+            data['_waiver_start_mode']=start
+            if start=='next':
+                from src.services.workspace_background import cached
+                saved=await cached(db,league_id,'next-waivers',data)
+                data['waiver_guidance']=(saved.get('plans',{}).get(str(horizon)) if saved else None) or {
+                    'status':saved.get('status','updating') if saved and saved.get('status')!='available' else 'updating',
+                    'horizon_weeks':horizon}
+            elif horizon!=2:
+                data['waiver_guidance']=data.get('waiver_guidance_by_horizon',{}).get(str(horizon),{})
+    result=tool_overview(league_id,data,tool,selected)
+    if result.status=='snapshot_available' and 'season_accuracy' in fields:
+        result.season_accuracy=await season_accuracy(db,league_id,data)
+    if result.status=='snapshot_available' and 'research' in fields:
+        from asyncio import to_thread
+        from config.settings import get_settings
+        from src.services.fantasy_research_status import latest
+        result.research=FantasyResearch(**await to_thread(latest,get_settings().raw_archive_dir,league_id,league.season))
+    if result.status=='updating':response.headers['Retry-After']='30'
     if tool=='player' and selected and result.status=='snapshot_available':
         from src.services.player_identity import resolve_platform_players
         from src.services.role_change_profiles import profile
-        league=await db.get(SleeperLeague,league_id)
         identities=await resolve_platform_players(db,league.platform,set(selected))
         for p in result.comparison_players:
             identity=identities.get(p.player_id)
             if p.player_id in selected and identity:
                 p.role_changes=RoleProfile(**await profile(db,identity.id,season=int(league.season)))
-    from src.services.workspace_view_response import trim
     return trim(result,tool,selected)
 
 
@@ -1558,14 +1757,28 @@ class TradeIdea(BaseModel):
     get_market_value: float | None = None
 
 
+class TradeCoverageBlocker(BaseModel):
+    player_id: str
+    name: str | None = None
+    week: int
+    reason: str
+
+
 class TradeIdeas(BaseModel):
     status: str
+    source_generated_at: datetime | None = None
     generated_at: datetime | None = None
     mutual_trades: int = 0
     rows: list[TradeIdea] = Field(default_factory=list)
     market_status: str = 'unavailable'
+    requested_weeks: list[int] = Field(default_factory=list)
+    evaluated_weeks: list[int] = Field(default_factory=list)
+    excluded_weeks: list[int] = Field(default_factory=list)
+    horizon_scope: str = 'unavailable'
+    coverage_blockers: list[TradeCoverageBlocker] = Field(default_factory=list)
+    excluded_partner_rosters: int = 0
     note: str = ('One-for-one trades where both starting lineups gain points over the remaining weeks (engine '
-                 'research; byes count as zero). Market values are FantasyCalc trade-index values. Nothing is '
+                 'research over the displayed covered weeks; only verified byes/absence count as zero). Market values are FantasyCalc trade-index values. Nothing is '
                  'proposed for you; check injuries and league rules before offering.')
 
 
@@ -1577,7 +1790,7 @@ async def trade_ideas(league_id: str, response: Response, db: AsyncSession = Dep
     if league is None:raise HTTPException(404,'League not found')
     data=await read(db,league_id)
     summary=await cached(db,league_id,'trade-ideas',data)
-    return TradeIdeas(**summary) if summary is not None else TradeIdeas(status='updating')
+    return TradeIdeas(**{**summary,'source_generated_at':data['read_model']['generated_at']}) if summary is not None else TradeIdeas(status='updating')
 
 
 async def compute_trade_ideas(league_id,db,data):
@@ -1590,8 +1803,9 @@ async def compute_trade_ideas(league_id,db,data):
         return TradeIdeas(status='updating')
     await attach_protected(db, league_id, data)
     raw = trade_finder.find(data)
+    horizon={key:raw[key] for key in ('requested_weeks','evaluated_weeks','excluded_weeks','horizon_scope','coverage_blockers','excluded_partner_rosters') if key in raw}
     if raw['status'] != 'research':
-        return TradeIdeas(status=raw['status'], generated_at=data['read_model']['generated_at'])
+        return TradeIdeas(status=raw['status'], generated_at=data['read_model']['generated_at'],**horizon)
     by_id = {str(p['player_id']): p for p in data.get('players', [])}
     names = {r['roster_id']: r.get('name') for r in data.get('rosters', [])}
     ids = sorted({x for r in raw['rows'] for x in (r['give_id'], r['get_id'])})[:12]
@@ -1602,7 +1816,7 @@ async def compute_trade_ideas(league_id,db,data):
                       weeks=r['weeks'], give_market_value=values.get(r['give_id']), get_market_value=values.get(r['get_id']))
             for r in raw['rows']]
     return TradeIdeas(status='research', generated_at=data['read_model']['generated_at'],
-                      mutual_trades=raw['mutual_trades'], rows=rows, market_status=market.get('status', 'unavailable'))
+                      mutual_trades=raw['mutual_trades'], rows=rows, market_status=market.get('status', 'unavailable'),**horizon)
 
 
 class StandingRow(BaseModel):
@@ -1621,6 +1835,7 @@ class StandingRow(BaseModel):
 
 class StandingsView(BaseModel):
     status: str
+    source_generated_at: datetime | None = None
     week: int | None = None
     playoff_teams: int | None = None
     remaining_games: int = 0
@@ -1639,7 +1854,7 @@ async def league_standings(league_id: str, response: Response, db: AsyncSession 
     if league is None:raise HTTPException(404,'League not found')
     data=await read(db,league_id)
     summary=await cached(db,league_id,'standings',data)
-    return StandingsView(**summary) if summary is not None else StandingsView(status='updating')
+    return StandingsView(**{**summary,'source_generated_at':data['read_model']['generated_at']}) if summary is not None else StandingsView(status='updating')
 
 
 async def compute_standings(league_id,db,data):
@@ -1744,6 +1959,7 @@ class RecapSeason(BaseModel):
 
 class Recap(BaseModel):
     status: str
+    source_generated_at: datetime | None = None
     week: RecapWeek | None = None
     completed_weeks: list[int] = Field(default_factory=list)
     season: RecapSeason = Field(default_factory=RecapSeason)
@@ -1834,4 +2050,4 @@ async def league_recap(league_id: str, response: Response, week: int | None = No
         closest_game=min(games, key=lambda g: abs(g.home_points - g.away_points), default=None),
         biggest_blowout=max(games, key=lambda g: abs(g.home_points - g.away_points), default=None),
         low_team=names.get(low[0]), low_points=round(low[1], 2))
-    return Recap(status='available', week=recap, completed_weeks=completed, season=season)
+    return Recap(status='available', source_generated_at=data['read_model']['generated_at'], week=recap, completed_weeks=completed, season=season)

@@ -112,7 +112,7 @@ async def test_recap_reports_result_all_play_bench_and_luck(db, monkeypatch):
     await db.commit()
 
     async def fake_read(_db, _id):
-        return {"week": 2, "roster_positions": ["QB", "WR", "BN"],
+        return {"week": 2, "read_model":{"generated_at":"2026-10-28T00:00:00Z"}, "roster_positions": ["QB", "WR", "BN"],
                 "players": [{"player_id": "qb", "name": "QB One", "position": "QB"}, {"player_id": "wr", "name": "WR One", "position": "WR"},
                             {"player_id": "bn", "name": "Bench Star", "position": "WR"}],
                 "rosters": [{"roster_id": i, "name": f"T{i}", "is_mine": i == 1, "player_ids": []} for i in (1, 2, 3, 4)]}

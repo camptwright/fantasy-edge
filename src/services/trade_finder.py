@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from src.services.fantasy_decision_models import FLEX, RESERVE
 from src.services.waiver_guidance import OFFENSE, _research, lineup_total
+from src.services.engine_coverage import solve
 
 MAX_CANDIDATES = 30   # other-roster players that would help your lineup, by added value
 MAX_PER_GIVE = 2      # keep the list varied
@@ -38,6 +39,29 @@ def find(data: dict, *, limit: int = LIMIT) -> dict:
     weeks = sorted({w["week"] for p in members[mine_id] if _research(p) for w in p["engine"].get("weeks", [])})
     if not weeks:
         return {"status": "insufficient_engine_research", "rows": []}
+    # Keep one contiguous, disclosed comparison horizon. A known fixture with
+    # an unannounced kickoff must not hide otherwise comparable near-term work.
+    # Ordinary missing projections still block; they are never dropped or zeroed.
+    scheduled={g['week'] for p in members[mine_id] for g in p.get('next_games',[])
+        if type(g.get('week')) is int and g['week']>=min(weeks)}
+    requested=list(range(min(weeks),max(set(weeks)|scheduled)+1))
+    weeks=requested
+    excluded=[];blockers=[]
+    for w in requested:
+        missing=solve(_offense(members[mine_id]),slots,w)['missing_player_ids']
+        if missing:
+            for pid in missing:
+                games=[g for g in by_id[pid].get('next_games',[]) if g.get('week')==w]
+                reason='kickoff_not_announced' if len(games)==1 and games[0].get('status')=='scheduled' and games[0].get('kickoff') is None else 'missing_projection'
+                blockers.append({'player_id':pid,'name':by_id[pid].get('name',pid),'week':w,'reason':reason})
+            if not all(b['reason']=='kickoff_not_announced' for b in blockers):
+                return {'status':'incomplete_coverage','rows':[],'requested_weeks':requested,'coverage_blockers':blockers}
+            weeks=[week for week in requested if week<w]
+            excluded=[week for week in requested if week>=w]
+            break
+    horizon={'requested_weeks':requested,'evaluated_weeks':weeks,'excluded_weeks':excluded,
+             'coverage_blockers':blockers,'horizon_scope':'covered_prefix_not_full_ros' if excluded else 'covered_remaining_weeks'}
+    if not weeks:return {'status':'incomplete_coverage','rows':[],**horizon}
     base = {rid: {w: lineup_total(_offense(ps), slots, w) for w in weeks} for rid, ps in members.items()}
     if any(v is None for v in base[mine_id].values()):
         return {'status': 'incomplete_coverage', 'weeks': weeks, 'rows': []}
@@ -52,7 +76,7 @@ def find(data: dict, *, limit: int = LIMIT) -> dict:
     owner = {str(p["player_id"]): rid for rid, ps in members.items() for p in ps}
     # IR/taxi players (router-attached '_protected') are never offered.
     protected = data.get("_protected") or {}
-    my_offense = [p for p in _offense(members[mine_id]) if _research(p) and str(p["player_id"]) not in protected]
+    my_offense = [p for p in _offense(members[mine_id]) if _research(p) and str(p["player_id"]) not in protected and not p.get('never_drop')]
     # Players elsewhere who would improve your lineup even as a pure addition.
     added = []
     for rid, ps in members.items():
@@ -93,4 +117,5 @@ def find(data: dict, *, limit: int = LIMIT) -> dict:
         out.append(r)
         if len(out) >= limit:
             break
-    return {"status": "research", "weeks": weeks, "mutual_trades": len(rows), "rows": out}
+    return {"status": "research", "weeks": weeks, "mutual_trades": len(rows), "rows": out,**horizon,
+            'excluded_partner_rosters':sum(rid!=mine_id and any(v is None for v in values.values()) for rid,values in base.items())}

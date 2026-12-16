@@ -3,6 +3,7 @@ import asyncio
 from datetime import datetime,timezone
 from src.db.client import get_worker_db
 from src.scheduler.celery_app import celery_app
+from src.services.publication_admission import PublicationTask,execution
 
 
 @celery_app.task(name='fantasy.observe_operations',soft_time_limit=20,time_limit=30)
@@ -13,8 +14,8 @@ def observe_operations():
     return asyncio.run(run())
 
 
-@celery_app.task(name='fantasy.refresh_fantasy_models',soft_time_limit=90,time_limit=120)
-def refresh_fantasy_models():
+@celery_app.task(name='fantasy.refresh_fantasy_models',base=PublicationTask,bind=True,soft_time_limit=90,time_limit=120)
+def refresh_fantasy_models(self):
     async def run():
         from sqlalchemy import select
         from src.models.sleeper import SleeperLeague
@@ -32,14 +33,37 @@ def refresh_fantasy_models():
                     async with get_worker_db() as db:
                         result=await refresh(db,league_id)
                         if result.get('status')=='refreshed':
-                            from src.services.workspace_background import refresh as refresh_views
-                            result['views']=await refresh_views(db,league_id)
+                            try:refresh_workspace_views.apply_async(args=[league_id])
+                            except Exception:
+                                import logging
+                                logging.getLogger(__name__).warning('Workspace summaries deferred for league %s',league_id)
+                            # A presentation journal failure cannot roll back a
+                            # committed current serving checkpoint.
+                            try:
+                                from src.services.personal_change_brief import observe
+                                from src.services.workspace_checkpoints import read
+                                async with get_worker_db() as journal_db:
+                                    current=await read(journal_db,league_id)
+                                    if current:await observe(journal_db,current)
+                            except Exception:
+                                import logging
+                                logging.getLogger(__name__).warning('Personal brief publication deferred for league %s',league_id)
                     results.append(result)
                     break
                 except DBAPIError as exc:
                     if getattr(exc.orig,'sqlstate',None)!='40001' or attempt==2:raise
         return results
-    return asyncio.run(run())
+    with execution(self) as admitted:
+        return asyncio.run(run()) if admitted else {'status':'coalesced_or_obsolete'}
+
+
+@celery_app.task(name='fantasy.refresh_workspace_views',base=PublicationTask,bind=True,soft_time_limit=90,time_limit=120)
+def refresh_workspace_views(self,league_id):
+    async def run():
+        from src.services.workspace_background import refresh
+        async with get_worker_db() as db:return await refresh(db,league_id)
+    with execution(self,league_id) as admitted:
+        return asyncio.run(run()) if admitted else {'status':'coalesced_or_obsolete'}
 
 
 @celery_app.task(name='fantasy.research_shadow',soft_time_limit=240,time_limit=300)
@@ -175,4 +199,33 @@ def raw_retention_report():
         return {'manifest':archive('retention-manifests',report),'deleted':0,
             'candidate_bytes':report['candidate_bytes'],'status':report['status'],
             'compressed':report['compressed'],'bytes_saved':report['bytes_saved']}
+    return asyncio.run(run())
+
+
+@celery_app.task(name='fantasy.capture_served_decisions',soft_time_limit=90,time_limit=120)
+def capture_served_decisions():
+    from src.services.served_blend_prospective import execute
+    return asyncio.run(execute(capture_only=True))
+
+
+@celery_app.task(name='fantasy.grade_served_decisions',soft_time_limit=540,time_limit=600)
+def grade_served_decisions():
+    from src.services.served_blend_prospective import execute
+    report = asyncio.run(execute(grade_only=True))
+    return {k: report[k] for k in ('status', 'statuses', 'cohorts', 'generated_at')}
+
+
+@celery_app.task(name='fantasy.nba_prop_evidence',soft_time_limit=540,time_limit=600)
+def nba_prop_evidence():
+    from src.services.nba_prop_evidence import execute
+    report = asyncio.run(execute())
+    return {k: report[k] for k in ('status', 'statuses', 'calibration', 'generated_at')}
+
+
+@celery_app.task(name='fantasy.archive_nba_official_availability',soft_time_limit=90,time_limit=120)
+def archive_nba_official_availability():
+    async def run():
+        from src.services.nba_availability import collect
+        async with get_worker_db() as db:
+            return await collect(db)
     return asyncio.run(run())

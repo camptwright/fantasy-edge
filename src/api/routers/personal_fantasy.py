@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.db.client import get_db
 from src.services import never_drop
 from src.services.personal_decisions import create, history, InvalidDecision
+from src.services.personal_change_brief import read as change_brief
 
 router = APIRouter(prefix='/api/v2/personal-fantasy', tags=['personal-fantasy'])
 
@@ -31,6 +32,13 @@ async def save(league_id: str, request: DecisionInput, db: AsyncSession = Depend
 @router.get('/leagues/{league_id}/decisions')
 async def list_decisions(league_id: str, limit: int = Query(default=50, ge=1, le=100), db: AsyncSession = Depends(get_db)):
     return {'league_id': league_id, 'records': await history(db, league_id, limit=limit)}
+
+
+@router.get('/leagues/{league_id}/change-brief')
+async def changes(league_id: str, generation: str = Query(max_length=80),
+                  since: str | None = Query(default=None, pattern=r'^[a-f0-9]{64}$'),
+                  db: AsyncSession = Depends(get_db)):
+    return await change_brief(db, league_id, generation, since)
 
 
 PlayerId = Annotated[str, Field(min_length=1, max_length=80, pattern=r'^[A-Za-z0-9_.:-]+$')]

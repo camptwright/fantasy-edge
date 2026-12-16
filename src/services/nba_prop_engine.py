@@ -131,6 +131,18 @@ def load() -> dict | None:
     return json.loads(CONFIG.read_text()) if CONFIG.exists() else None
 
 
+@lru_cache(maxsize=1)
+def identity():
+    """Identity of the loaded artifact actually used, plus semantic model code."""
+    import ast
+    import hashlib
+    source = ast.dump(ast.parse(Path(__file__).read_text()))
+    artifact = json.dumps(load(), sort_keys=True, separators=(',', ':'), allow_nan=False)
+    return {'version': hashlib.sha256((source + artifact + np.__version__).encode()).hexdigest(),
+            'artifact_sha256': hashlib.sha256(artifact.encode()).hexdigest(),
+            'serving_promoted': False}
+
+
 def over_probability(stat: str, mean: float, line: float, artifact: dict | None = None) -> float | None:
     """P(actual > line) from the fitted actual/mean ratio quantiles for this stat and mean tercile."""
     spec = ((artifact or load()) or {}).get("distribution", {}).get(stat)
@@ -145,11 +157,13 @@ def over_probability(stat: str, mean: float, line: float, artifact: dict | None 
 MARKET_ORDER = ("pinnacle", "bovada", "espn")
 
 
-async def current_lines(db, game_ids) -> dict:
+async def current_lines(db, game_ids, *, now=None) -> dict:
     """{game_id: (total, home spread)} from the latest pregame line, Pinnacle first."""
     from sqlalchemy import select
+    from datetime import datetime, timezone
     from src.models.facts import TeamMarketLine
     rows = (await db.execute(select(TeamMarketLine).where(TeamMarketLine.game_id.in_(list(game_ids)),
+            TeamMarketLine.observed_at <= (now or datetime.now(timezone.utc)),
             TeamMarketLine.market.in_(("total", "spread")), TeamMarketLine.side.in_(("over", "home")))
             .order_by(TeamMarketLine.observed_at.desc()))).scalars().all()
     latest = {}
@@ -171,6 +185,7 @@ async def project(db, upcoming, now) -> dict:
     from src.models.facts import Game, PlayerGameStat
     from src.models.identity import Player
     from src.services.nba_context import player_teams
+    from src.services.result_eligibility import no_pending_correction
     artifact = load()
     if not artifact or not upcoming:
         return {}
@@ -179,7 +194,7 @@ async def project(db, upcoming, now) -> dict:
     past = {str(g.id): g for g in (await db.scalars(select(Game).where(Game.sport == "nba", Game.status == "final",
             Game.season.in_((season - 1, season)), Game.game_time.is_not(None), Game.game_time < now))).all()}
     rows = (await db.execute(select(PlayerGameStat.player_id, PlayerGameStat.game_id, PlayerGameStat.stat_type, PlayerGameStat.value)
-            .where(PlayerGameStat.game_id.in_([g.id for g in past.values()])))).all()
+            .where(PlayerGameStat.game_id.in_([g.id for g in past.values()]), no_pending_correction()))).all()
     players = (await db.scalars(select(Player).where(Player.sport == "nba"))).all()
     groups = {str(p.id): GROUP.get(p.position) for p in players}
     stats = defaultdict(dict)
@@ -202,7 +217,7 @@ async def project(db, upcoming, now) -> dict:
             history[pid].append(Played(gid, g.game_time, g.season, team, opponent, pid in ctx["starters"], s))
             if s["minutes"] > 0:
                 league.add(group, opponent, gid, s)
-    lines = await current_lines(db, [g.id for g in upcoming])
+    lines = await current_lines(db, [g.id for g in upcoming], now=now)
     out = {}
     for g in upcoming:
         total, home_spread = lines.get(g.id, (None, None))
@@ -218,5 +233,9 @@ async def project(db, upcoming, now) -> dict:
             spread = None if home_spread is None else (home_spread if home else -home_spread)
             defense = str(g.away_team_id if home else g.home_team_id)
             out[(p.id, g.id)] = {**adjust(base, total, spread, league, defense, group, artifact["coefficients"]),
-                                 "games": base["games"], "total": total, "spread": spread}
+                                 "games": base["games"], "total": total, "spread": spread,
+                                 'role_evidence': {'recent_starts': sum(r.started for r in history[str(p.id)][-5:]),
+                                     'recent_games': len(history[str(p.id)][-5:]),
+                                     'last_game_started': history[str(p.id)][-1].started,
+                                     'status': 'observed_historical_starts_not_current_starter_confirmation'}}
     return out
