@@ -137,7 +137,8 @@ BOOM_BUST = {"QB": (25.0, 12.0), "RB": (20.0, 6.0), "WR": (20.0, 6.0), "TE": (15
 
 
 def best_lineup(fixed: dict[int, str], open_slots: list[tuple[int, str]], pool: list[dict], opponent: list[str],
-                players: list[dict], model: dict, *, draws: int = 10000, limit: int = 256) -> dict | None:
+                players: list[dict], model: dict, *, draws: int = 10000, limit: int = 256,
+                current: list[str] | None = None) -> dict | None:
     """Max-win-probability lineup over unlocked slots with locked starters fixed.
 
     Candidates come from bounded legal-lineup enumeration (highest means first).
@@ -148,6 +149,14 @@ def best_lineup(fixed: dict[int, str], open_slots: list[tuple[int, str]], pool: 
     slots = [s for _, s in open_slots]
     candidates, truncated = legal_lineups([{**p, "weekly_points": p.get("mean", p.get("final_points"))} for p in pool],
                                           slots, limit=limit)
+    # The enumeration is depth-first and bounded, so it can miss the lineup
+    # already set; without it the "best" lineup could be worse than current.
+    if current:
+        from src.services.fantasy_decision_models import FLEX
+        mine = tuple(current[i] for i, _ in open_slots)
+        position = {p["player_id"]: p.get("position") for p in pool}
+        if mine not in candidates and all(position.get(pid) in FLEX.get(s, {s}) for pid, s in zip(mine, slots)):
+            candidates.append(mine)
     if not candidates:
         return None
     samples = simulate(players, model, draws=2 * draws)
@@ -268,7 +277,7 @@ def research(by_id: dict, mine: list[str], theirs: list[str], roster: list[str],
              if by_id[pid].get("locked", True) and entries[pid]["basis"] not in ("bye", "designated_out")}
     open_slots = [(i, s) for i, s in enumerate(slots) if i not in fixed]
     pool = [entries[pid] for i, pid in enumerate(mine) if i not in fixed] + bench
-    best = best_lineup(fixed, open_slots, pool, theirs, players, model, draws=draws) if open_slots else None
+    best = best_lineup(fixed, open_slots, pool, theirs, players, model, draws=draws, current=mine) if open_slots else None
     if best and all(entries[p]["position"] in FLEX.get(slots[i], {slots[i]}) for i, p in enumerate(best["player_ids"])):
         best["changes"] = lineup_changes(slots, mine, best["player_ids"])
     ranges = {}

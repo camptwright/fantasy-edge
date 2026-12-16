@@ -75,6 +75,15 @@ def test_research_reports_win_probability_and_a_better_lineup():
     assert out["player_ranges"]["q1"]["p10"] < out["player_ranges"]["q1"]["p90"]
 
 
+def test_best_lineup_is_never_worse_than_the_current_one(monkeypatch):
+    # The bounded search can stop before reaching the lineup already set.
+    import src.services.fantasy_simulation as sim
+    monkeypatch.setattr(sim, "legal_lineups", lambda pool, slots, limit: ([("q1", "w1", "r1")], True))
+    by_id, slots = league()
+    out = fo.research(by_id, ["q1", "w1", "bench"], ["q2", "w2", "r2"], ["q1", "w1", "r1", "bench"], slots, {}, NOW, draws=4000)
+    assert out["max_win_probability_lineup"]["player_ids"] == ["q1", "w1", "bench"]
+    assert out["max_win_probability_lineup"]["changes"] == []
+
 def test_lineup_changes_ignore_starters_that_only_swap_slots():
     slots = ["QB", "RB", "FLEX", "TE"]
     current = ["q1", "rb_a", "rb_b", "te1"]
