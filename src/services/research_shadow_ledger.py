@@ -4,7 +4,7 @@ import json
 from datetime import datetime,timedelta
 from pathlib import Path
 from uuid import UUID
-from sqlalchemy import select,text
+from sqlalchemy import DateTime,cast,select,text
 from sqlalchemy.orm import aliased
 from config.settings import get_settings
 from src.models.base import utcnow
@@ -13,6 +13,9 @@ from src.services.roster_stat_model import finite
 from src.services.roster_stat_prospective import publish
 from src.models.governance import ForecastArchive
 from src.services.forecast_evidence import save,payloads,import_archives
+
+
+CLOSE_WINDOW=timedelta(days=3)
 
 
 def observation(terms,probability,version,now,kickoff,blockers):
@@ -81,7 +84,11 @@ async def close(db):
     closed=aliased(ForecastArchive)
     already_closed=select(closed.digest).where(closed.kind=='shadow_closes',
         closed.payload['entry_id'].as_string()==ForecastArchive.payload['id'].as_string()).exists()
-    async for record in payloads(db,'shadow_entries',criteria=(~already_closed,)):
+    # A close needs a quote from the 30 minutes before kickoff; quotes arrive in
+    # near real time, so an entry still unclosed days after kickoff never will
+    # be. Re-walking those (240k+ by 2026-12) made every run time out.
+    recent=cast(ForecastArchive.payload['kickoff'].astext,DateTime(timezone=True))>=now-CLOSE_WINDOW
+    async for record in payloads(db,'shadow_entries',criteria=(~already_closed,recent)):
         t=record['terms']
         game=await db.get(Game,UUID(t['game_id']))
         if not game or not game.game_time or game.game_time>now:continue

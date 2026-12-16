@@ -43,6 +43,20 @@ async def test_pending_shadow_close_retries_late_quote_instead_of_advancing_curs
     assert (await close(db))['captured']==0
 
 
+async def test_shadow_close_skips_entries_long_past_kickoff(db,tmp_path,monkeypatch):
+    import src.services.research_shadow_ledger as ledger
+    monkeypatch.setattr(ledger,'get_settings',lambda:SimpleNamespace(raw_archive_dir=str(tmp_path)))
+    now=datetime.now(timezone.utc);kickoff=now-ledger.CLOSE_WINDOW-timedelta(hours=1)
+    game=Game(sport='nfl',season=2026,status='final',game_time=kickoff)
+    db.add(game);await db.flush()
+    db.add(TeamMarketLine(game_id=game.id,source='test',market='moneyline',side='home',
+        price_american=110,line=None,line_type='current',observed_at=kickoff-timedelta(minutes=5)))
+    terms={'game_id':str(game.id),'kind':'team','book':'test','market':'moneyline','side':'home','line':None}
+    await save(db,'shadow_entries',observation(terms,.6,'v',kickoff-timedelta(hours=2),kickoff,['research']))
+    await db.commit()
+    assert (await close(db))['captured']==0
+
+
 def test_shadow_identity_excludes_price_and_never_places_a_bet():
     now=datetime.now(timezone.utc);kickoff=now+timedelta(hours=1)
     terms={'game_id':'g','kind':'player','player_id':'p','market':'yards','side':'over','line':3.5,'book':'x','price_american':110,'quote_id':'a'}
