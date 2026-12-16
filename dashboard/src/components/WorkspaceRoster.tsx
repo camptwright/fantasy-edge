@@ -22,6 +22,20 @@ function PlayerEvidence({ player, league }: { player: PlayerDetail; league:strin
   </details>;
 }
 
+/** This week's add/drop swaps that raise the optimized lineup, best first. */
+export function WorkspaceWeekUpgrades({ overview }: { overview: Overview }) {
+  const moves = [...overview.waivers.moves].sort((a, b) => b.unstarted_slot_gain - a.unstarted_slot_gain);
+  if (!moves.length) return null;
+  return <section className="mt-6 rounded-xl border border-emerald-800/60 p-4" aria-label="This week's lineup upgrades">
+    <h2 className="text-lg font-semibold">This week&apos;s lineup upgrades</h2>
+    <p className="mt-1 text-xs text-slate-400">Each row is one alternative swap, not a combined plan. Gain is this week&apos;s optimized lineup only; confirm availability and long-term roster cost before acting.</p>
+    <ol className="mt-3 divide-y divide-slate-800">{moves.map((move, i) => <li key={`${move.add.player_id}-${move.drop.player_id}-${i}`} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+      <span><span className="text-emerald-200">Add {move.add.name}</span>{move.add.position ? <span className="text-slate-500"> {move.add.position}</span> : null}<span className="text-slate-400"> · drop </span>{move.drop.name}</span>
+      <span className="flex items-center gap-3"><span className="font-medium text-emerald-300">+{move.unstarted_slot_gain.toFixed(1)}</span><a className="inline-flex min-h-11 items-center text-xs text-emerald-200 underline" href={playerResearchHref(overview.league_id, move.add.player_id, move.drop.player_id)}>Compare</a></span>
+    </li>)}</ol>
+  </section>;
+}
+
 export function WorkspaceRoster({ overview, section = 'team' }: { overview: Overview; section?: 'team' | 'waivers' }) {
   const { waivers, roster_players: players } = overview;
   const positions = [...new Set(waivers.moves.map(move => move.add.position ?? 'Unknown position'))].sort();

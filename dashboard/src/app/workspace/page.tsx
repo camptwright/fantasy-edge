@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { IntentLink } from "@/components/IntentLink";
 import { SnapshotRetry, SnapshotWindow } from "@/components/SnapshotWindow";
 import { WorkspaceMatchup } from "@/components/WorkspaceMatchup";
-import { WorkspaceRoster } from "@/components/WorkspaceRoster";
+import { WorkspaceRoster, WorkspaceWeekUpgrades } from "@/components/WorkspaceRoster";
 import { WorkspaceResearchStatus } from "@/components/WorkspaceResearchStatus";
 import { WorkspaceDecisionHistory } from "@/components/WorkspaceDecisionHistory";
 import { WorkspaceChangeBrief } from "@/components/WorkspaceChangeBrief";
@@ -129,8 +129,9 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
             {view === 'fantasy' && tool === 'team' && <WorkspaceAreTheyPlaying overview={overview} />}
             {view === 'fantasy' && tool === 'team' && <WorkspaceRoster overview={overview} section="team" />}
             {view === 'fantasy' && tool === 'team' && <WorkspaceLineupReview overview={overview} />}
+            {view === 'fantasy' && tool === 'waivers' && <WorkspaceWeekUpgrades overview={overview} />}
             {view === 'fantasy' && tool === 'waivers' && <WorkspaceEngineWaivers overview={overview} />}
-            {view === 'fantasy' && tool === 'waivers' && <details className="mt-6 rounded-xl border border-slate-800 p-4"><summary className="cursor-pointer text-sm text-slate-400">Browse position rankings and historical alternatives</summary><WorkspacePositionLadder key={league} overview={overview} /><WorkspaceRoster overview={overview} section="waivers" /></details>}
+            {view === 'fantasy' && tool === 'waivers' && <details className="mt-6 rounded-xl border border-slate-800 p-4"><summary className="cursor-pointer text-sm text-slate-400">Full add/drop evidence and position rankings</summary><WorkspacePositionLadder key={league} overview={overview} /><WorkspaceRoster overview={overview} section="waivers" /></details>}
             {view === 'fantasy' && tool === 'player' && <WorkspacePlayerProfile overview={overview} playerId={query.player} />}
             {view === 'fantasy' && tool === 'journal' && <WorkspaceDecisionHistory key={league} overview={overview} />}
             {view === 'fantasy' && tool === 'players' && <div className="mt-6"><WorkspaceComparison key={`${league}:${query.player}:${query.compare}`} leagueId={overview.league_id} generatedAt={overview.generated_at} players={overview.comparison_players} initialPlayer={query.player} initialCompare={query.compare} lineup={{available:overview.lineup_changes.status === 'available', current:overview.matchup.mine?.starters.flatMap(p=>p.player_id?[p.player_id]:[]) ?? [], candidate:overview.starters.flatMap(p=>p.player_id?[p.player_id]:[]), reason:overview.lineup_changes.reason}} /></div>}

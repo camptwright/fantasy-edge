@@ -106,7 +106,13 @@ test('waiver alternatives group by added position and keep each corresponding dr
   assert.match(html,/This is not a drop recommendation/);
   assert.match(html,/Other drops with the same weekly gain/);
   assert.match(html,/Research High for Alternative/);
-  assert.match(html,/not a rest-of-season waiver ranking/);
+  assert.match(html,/not a rest-of-season waiver ranking/);  const {WorkspaceWeekUpgrades}=loadComponent('src/components/WorkspaceRoster.tsx',{'@/lib/workspace':workspaceLib,'./WorkspaceOutlook':outlook,'./OutcomeCharts':charts});
+  const ov={league_id:'L',waivers:{status:'lock_preserving_candidate',moves:[move('Low','QB',1),move('High','QB',3)]}};
+  const top=renderToStaticMarkup(React.createElement(WorkspaceWeekUpgrades,{overview:ov}));
+  assert.match(top,/This week&#x27;s lineup upgrades/);
+  assert.ok(top.indexOf('Add High')<top.indexOf('Add Low'));
+  assert.match(top,/\+3\.0/);
+  assert.equal(renderToStaticMarkup(React.createElement(WorkspaceWeekUpgrades,{overview:{league_id:'L',waivers:{moves:[]}}})),'');
 });
 
 test('lineup review distinguishes reassignment from addition and avoids mismatched slot pairing',()=>{
