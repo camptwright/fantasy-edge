@@ -107,3 +107,15 @@ def test_starters_and_starter_level_ranks_are_never_the_drop():
     # Ranked per remaining game: fewer counted games is not a lower rank.
     players[2]["engine"] = {"status": "research", "ros_points": 70, "ros_games": 5}
     assert drop_protection(players, ["wr_c"], ["WR", "BN"], 2, set(), set())["wr_c"]["rank"] == "WR1"
+
+
+def test_waiver_moves_survive_the_trimmed_view():
+    """Regression: appended moves were not 'set', so the exclude_unset view dropped them all."""
+    from src.services.workspace_view_response import trim
+    add = player("fa", roster_ids=[], replacement_pool_member=True, decision_points=12.0)
+    players = [add, player("dart"), player("a"), player("b"), player("s")]
+    by_id = {p["player_id"]: p for p in players}
+    moves = [{"add_id": "fa", "drop_id": "a", "lineup_gain": 3.0, "scope": "unstarted_slots_only", "equivalent_drop_ids": []}]
+    _, view = ws.roster_context(data(waivers={"status": "lock_preserving_candidate", "moves": moves}), by_id)
+    out = trim(ws.Overview(league_id="L", status="snapshot_available", message="m", waivers=view), "waivers")
+    assert [m["add"]["player_id"] for m in out["waivers"]["moves"]] == ["fa"]

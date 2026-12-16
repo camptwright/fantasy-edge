@@ -544,6 +544,6 @@ async def build(db, league_id, *, include_catalog=False, catalog_offset=0, catal
             'games':[{'id':str(g.id),'kickoff':g.game_time.isoformat() if g.game_time else None} for g in week_games]},
         'players':players,'notes':['Read-only candidates; no lineup, waiver claim or trade is submitted.',
           'Weekly projections use provider-supplied scoring components, not ADP; missing projection rows remain unknown.',
-          'QB/RB/WR/TE weekly projections are 50/50 provider + engine v2 where v2 projects the player; provider_points keeps the provider value.',
+          'QB/WR/TE weekly projections are 25% provider + 75% engine v2 and RB 50/50, where v2 projects the player; provider_points keeps the provider value.',
           'Full ROS requires complete schedule membership and scoring history; otherwise only a labeled subtotal is shown.',
           'ROS assumes constant role and participation. Prospective validation is required; no injury-recovery, opponent or dynasty adjustments.']}

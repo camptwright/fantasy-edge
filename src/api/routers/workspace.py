@@ -1150,7 +1150,9 @@ def roster_context(data: dict, by_id: dict):
     roster = [player_detail(by_id[pid]) if pid in by_id else player_detail({'player_id': pid})
               for pid in sorted(ids)]
     stored = data.get('waivers', {})
-    view = WaiverView(status=stored.get('status', 'unavailable'))
+    # moves is passed explicitly: the view is serialized with exclude_unset, and
+    # appending to a default list does not mark it set, so moves were dropped.
+    view = WaiverView(status=stored.get('status', 'unavailable'), moves=[])
     starters = set(map(str, (data.get('matchup_rosters', {}).get('mine') or {}).get('starters', [])))
     protected = data.get('_protected') or {}
     for move in stored.get('moves', []):
