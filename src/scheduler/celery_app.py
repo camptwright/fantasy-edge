@@ -23,7 +23,7 @@ def timestamp_enqueue(headers=None,**kwargs):
 # APIs authenticate by query parameter, so those logs must not reach worker
 # output where secrets could be retained by a terminal or log collector.
 logging.getLogger("httpx").setLevel(logging.WARNING)
-celery_app = Celery("fantasy_edge", broker=settings.redis_url, include=["src.scheduler.tasks", "src.scheduler.calibration", "src.scheduler.audit_work", "src.scheduler.td_scorer_work"])
+celery_app = Celery("fantasy_edge", broker=settings.redis_url, include=["src.scheduler.tasks", "src.scheduler.calibration", "src.scheduler.audit_work", "src.scheduler.td_scorer_work", "src.scheduler.promotion_review_work"])
 celery_app.conf.update(
     timezone="America/Chicago",
     enable_utc=True,
@@ -56,6 +56,7 @@ celery_app.conf.update(
         "raw-retention-report": {"task":"fantasy.raw_retention_report","schedule":86400.0},
         "compress-raw-archive": {"task":"fantasy.compress_raw_archive","schedule":3600.0},
         "td-scorer-lab": {"task":"fantasy.td_scorer_lab","schedule":3600.0},
+        "promotion-review": {"task":"fantasy.promotion_review","schedule":86400.0},
         "archive-rosters": {"task": "fantasy.archive_rosters", "schedule": 21600.0},
         "sync-fantasy-market": {"task":"fantasy.sync_fantasy_market","schedule":86400.0},
         "archive-event-weather": {"task":"fantasy.archive_event_weather","schedule":3600.0},

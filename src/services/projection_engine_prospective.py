@@ -339,9 +339,13 @@ async def espn_league_rows(db, engine: dict, leagues: dict) -> dict:
             {p: summarize([r for r in blended if r["position"] == p]) for p in POOL}}
 
 
-async def report(db, variant: str = "v1") -> dict:
+async def graded_rows(db, variant: str = "v1") -> tuple[list[dict], dict, dict, dict]:
+    """Frozen engine forecasts paired with frozen Sleeper projections and graded league results.
+
+    Returns (rows, statuses, engine forecasts by (game, player), leagues by id).
+    """
     root = archive_root()
-    forecasts_dir, reports_dir = VARIANTS[variant]
+    forecasts_dir, _ = VARIANTS[variant]
     current = variant_version(variant)
     engine = [json.loads(p.read_text()) for p in sorted((root / forecasts_dir).glob("*.json"))]
     engine = {(r["game_id"], r["player_id"]): r for r in engine if r["version"] == current}
@@ -385,6 +389,14 @@ async def report(db, variant: str = "v1") -> dict:
                      "actual": result["actual"], "sleeper": r["prediction"]["points"],
                      "engine": round(points, 2), "sleeper_error": result["absolute_error"],
                      "engine_error": abs(points - result["actual"])})
+    return rows, statuses, engine, leagues
+
+
+async def report(db, variant: str = "v1") -> dict:
+    root = archive_root()
+    _, reports_dir = VARIANTS[variant]
+    current = variant_version(variant)
+    rows, statuses, engine, leagues = await graded_rows(db, variant)
     from src.services.fantasy_outcomes import load_model
     model = load_model() or {}
     weights = model.get("candidate_blend_weights", {})

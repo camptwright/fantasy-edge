@@ -63,6 +63,13 @@ async def td_scorers():
     return await run_in_threadpool(latest)
 
 
+@router.get('/experiments/promotion-review')
+async def promotion_review():
+    """Every experiment scored against what it would replace; refreshed daily. Never promotes."""
+    from src.services.promotion_review import latest
+    return await run_in_threadpool(latest)
+
+
 @router.get('/experiments/nfl-predictor/governance')
 async def nfl_governance(db: AsyncSession = Depends(get_db)):
     """Expose only the current artifact's durable review, never a stale winner."""
