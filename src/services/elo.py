@@ -54,7 +54,7 @@ RATING_POINTS_PER_MARGIN_POINT = 25.0
 # Approximate standard deviation of final score margin. NCAAF's much wider
 # range of team quality and higher-possession games produce more spread in
 # final margins than the NFL's tighter competitive balance.
-MARGIN_STDDEV = {"nfl": 13.5, "ncaaf": 17.0}
+MARGIN_STDDEV = {"nfl": 13.5, "ncaaf": 17.0, "ncaab": 11.0}  # ncaab: research baseline only
 
 
 async def _get_or_create_rating(db: AsyncSession, team_id: uuid.UUID, sport: str) -> TeamRating:

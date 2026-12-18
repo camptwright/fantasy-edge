@@ -21,6 +21,7 @@ def test_celery_schedule_covers_every_ingestion_source():
         "fantasy.prop_board",
         "fantasy.sync_pinnacle_props",
         "fantasy.sync_nba_players",
+        "fantasy.sync_ncaab_box",
         "fantasy.register_nfl_lab",
         "fantasy.refresh_nfl_stats",
         "fantasy.refresh_snap_counts",

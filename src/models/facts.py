@@ -108,6 +108,8 @@ class Game(Base, UUIDPrimaryKey, CreatedAt):
     # ESPN competitions[].neutralSite: bowls, the CFP, international NFL games.
     # The team models drop home field for these (FiveThirtyEight/nfelo practice).
     neutral_site: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Provider's game note (ESPN), e.g. an NCAA tournament round and region.
+    event_note: Mapped[str | None] = mapped_column(String(160), nullable=True)
 
     home_rest: Mapped[int | None] = mapped_column(Integer)
     away_rest: Mapped[int | None] = mapped_column(Integer)
@@ -196,6 +198,29 @@ class PlayerGameStat(Base, UUIDPrimaryKey):
     )
     stat_type: Mapped[str] = mapped_column(String(48), nullable=False)
     value: Mapped[float] = mapped_column(Float, nullable=False)
+
+
+class TeamGameStat(Base, UUIDPrimaryKey):
+    """Per team-game box score facts (e.g. NCAAB field goals, offensive
+    rebounds, turnovers - what possessions and efficiency are built from),
+    plus game-time context such as a team's ranking or tournament seed.
+    Unique per (game, team, stat): a re-fetch updates in place."""
+    __tablename__ = "team_game_stats"
+    __table_args__ = (
+        UniqueConstraint("game_id", "team_id", "stat_type", name="uq_team_game_stat"),
+        Index("ix_team_game_stats_team", "team_id"),
+    )
+
+    game_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("games.id", ondelete="RESTRICT"), nullable=False
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("teams.id", ondelete="RESTRICT"), nullable=False
+    )
+    stat_type: Mapped[str] = mapped_column(String(48), nullable=False)
+    value: Mapped[float] = mapped_column(Float, nullable=False)
+    source: Mapped[str] = mapped_column(String(32), nullable=False)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class PlayerSnapCount(Base, UUIDPrimaryKey):

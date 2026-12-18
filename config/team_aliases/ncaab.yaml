@@ -1,0 +1,384 @@
+# Men's college basketball (research sport "ncaab") team identities.
+# Keyed by ESPN's own abbreviation, like ncaaf.yaml - ESPN is both the
+# schedule source and the key source. The ESPN scoreboard sync resolves
+# NCAAB competitors by ESPN team id (stable across renames), not by name.
+#
+# Built live 2026-12-18 from ESPN's Division I team list
+# (site.api.espn.com .../mens-college-basketball/teams?groups=50&season=Y)
+# for every season 2010-2027, unioned by ESPN team id, each team under its
+# latest name: 371 teams. Lists before 2014 are incomplete (~308 of ~345
+# D-I teams), so a few teams that left D-I before 2014 are missing and
+# their games are parked. Games against non-D-I opponents are parked
+# too (see espn.py). Every key and id quoted per constraint #24.
+aliases:
+  "AAMU": {espn_name: "Alabama A&M Bulldogs", espn_id: "2010"}
+  "ACU": {espn_name: "Abilene Christian Wildcats", espn_id: "2000"}
+  "AF": {espn_name: "Air Force Falcons", espn_id: "2005"}
+  "AKR": {espn_name: "Akron Zips", espn_id: "2006"}
+  "ALA": {espn_name: "Alabama Crimson Tide", espn_id: "333"}
+  "ALCN": {espn_name: "Alcorn State Braves", espn_id: "2016"}
+  "ALST": {espn_name: "Alabama State Hornets", espn_id: "2011"}
+  "AMCC": {espn_name: "Texas A&M-Corpus Christi Islanders", espn_id: "357"}
+  "AMER": {espn_name: "American University Eagles", espn_id: "44"}
+  "APP": {espn_name: "App State Mountaineers", espn_id: "2026"}
+  "APSU": {espn_name: "Austin Peay Governors", espn_id: "2046"}
+  "ARIZ": {espn_name: "Arizona Wildcats", espn_id: "12"}
+  "ARK": {espn_name: "Arkansas Razorbacks", espn_id: "8"}
+  "ARMY": {espn_name: "Army Black Knights", espn_id: "349"}
+  "ARST": {espn_name: "Arkansas State Red Wolves", espn_id: "2032"}
+  "ASU": {espn_name: "Arizona State Sun Devils", espn_id: "9"}
+  "AUB": {espn_name: "Auburn Tigers", espn_id: "2"}
+  "BALL": {espn_name: "Ball State Cardinals", espn_id: "2050"}
+  "BAY": {espn_name: "Baylor Bears", espn_id: "239"}
+  "BC": {espn_name: "Boston College Eagles", espn_id: "103"}
+  "BCU": {espn_name: "Bethune-Cookman Wildcats", espn_id: "2065"}
+  "BEL": {espn_name: "Belmont Bruins", espn_id: "2057"}
+  "BELL": {espn_name: "Bellarmine Knights", espn_id: "91"}
+  "BGSU": {espn_name: "Bowling Green Falcons", espn_id: "189"}
+  "BING": {espn_name: "Binghamton Bearcats", espn_id: "2066"}
+  "BOIS": {espn_name: "Boise State Broncos", espn_id: "68"}
+  "BRAD": {espn_name: "Bradley Braves", espn_id: "71"}
+  "BRWN": {espn_name: "Brown Bears", espn_id: "225"}
+  "BRY": {espn_name: "Bryant Bulldogs", espn_id: "2803"}
+  "BTLR": {espn_name: "Butler Bulldogs", espn_id: "2086"}
+  "BU": {espn_name: "Boston University Terriers", espn_id: "104"}
+  "BUCK": {espn_name: "Bucknell Bison", espn_id: "2083"}
+  "BUF": {espn_name: "Buffalo Bulls", espn_id: "2084"}
+  "BYU": {espn_name: "BYU Cougars", espn_id: "252"}
+  "CAL": {espn_name: "California Golden Bears", espn_id: "25"}
+  "CAM": {espn_name: "Campbell Fighting Camels", espn_id: "2097"}
+  "CAN": {espn_name: "Canisius Golden Griffins", espn_id: "2099"}
+  "CARK": {espn_name: "Central Arkansas Bears", espn_id: "2110"}
+  "CBU": {espn_name: "California Baptist Lancers", espn_id: "2856"}
+  "CCSU": {espn_name: "Central Connecticut Blue Devils", espn_id: "2115"}
+  "CCU": {espn_name: "Coastal Carolina Chanticleers", espn_id: "324"}
+  "CHSO": {espn_name: "Charleston Southern Buccaneers", espn_id: "2127"}
+  "CHST": {espn_name: "Chicago State Cougars", espn_id: "2130"}
+  "CIN": {espn_name: "Cincinnati Bearcats", espn_id: "2132"}
+  "CIT": {espn_name: "The Citadel Bulldogs", espn_id: "2643"}
+  "CLE": {espn_name: "Cleveland State Vikings", espn_id: "325"}
+  "CLEM": {espn_name: "Clemson Tigers", espn_id: "228"}
+  "CLT": {espn_name: "Charlotte 49ers", espn_id: "2429"}
+  "CMU": {espn_name: "Central Michigan Chippewas", espn_id: "2117"}
+  "COFC": {espn_name: "Charleston Cougars", espn_id: "232"}
+  "COLG": {espn_name: "Colgate Raiders", espn_id: "2142"}
+  "COLO": {espn_name: "Colorado Buffaloes", espn_id: "38"}
+  "COLU": {espn_name: "Columbia Lions", espn_id: "171"}
+  "CONN": {espn_name: "UConn Huskies", espn_id: "41"}
+  "COPP": {espn_name: "Coppin State Eagles", espn_id: "2154"}
+  "COR": {espn_name: "Cornell Big Red", espn_id: "172"}
+  "CP": {espn_name: "Cal Poly Mustangs", espn_id: "13"}
+  "CREI": {espn_name: "Creighton Bluejays", espn_id: "156"}
+  "CSU": {espn_name: "Colorado State Rams", espn_id: "36"}
+  "CSUB": {espn_name: "Cal State Bakersfield Roadrunners", espn_id: "2934"}
+  "CSUF": {espn_name: "Cal State Fullerton Titans", espn_id: "2239"}
+  "CSUN": {espn_name: "Cal State Northridge Matadors", espn_id: "2463"}
+  "CTLA": {espn_name: "Centenary (LA) Ladies", espn_id: "2113"}
+  "DART": {espn_name: "Dartmouth Big Green", espn_id: "159"}
+  "DAV": {espn_name: "Davidson Wildcats", espn_id: "2166"}
+  "DAY": {espn_name: "Dayton Flyers", espn_id: "2168"}
+  "DEL": {espn_name: "Delaware Blue Hens", espn_id: "48"}
+  "DEN": {espn_name: "Denver Pioneers", espn_id: "2172"}
+  "DEP": {espn_name: "DePaul Blue Demons", espn_id: "305"}
+  "DETM": {espn_name: "Detroit Mercy Titans", espn_id: "2174"}
+  "DREX": {espn_name: "Drexel Dragons", espn_id: "2182"}
+  "DRKE": {espn_name: "Drake Bulldogs", espn_id: "2181"}
+  "DSU": {espn_name: "Delaware State Hornets", espn_id: "2169"}
+  "DUKE": {espn_name: "Duke Blue Devils", espn_id: "150"}
+  "DUQ": {espn_name: "Duquesne Dukes", espn_id: "2184"}
+  "ECU": {espn_name: "East Carolina Pirates", espn_id: "151"}
+  "EIU": {espn_name: "Eastern Illinois Panthers", espn_id: "2197"}
+  "EKU": {espn_name: "Eastern Kentucky Colonels", espn_id: "2198"}
+  "ELON": {espn_name: "Elon Phoenix", espn_id: "2210"}
+  "EMU": {espn_name: "Eastern Michigan Eagles", espn_id: "2199"}
+  "ETAM": {espn_name: "East Texas A&M Lions", espn_id: "2837"}
+  "ETSU": {espn_name: "East Tennessee State Buccaneers", espn_id: "2193"}
+  "EVAN": {espn_name: "Evansville Purple Aces", espn_id: "339"}
+  "EWU": {espn_name: "Eastern Washington Eagles", espn_id: "331"}
+  "FAIR": {espn_name: "Fairfield Stags", espn_id: "2217"}
+  "FAMU": {espn_name: "Florida A&M Rattlers", espn_id: "50"}
+  "FAU": {espn_name: "Florida Atlantic Owls", espn_id: "2226"}
+  "FDU": {espn_name: "Fairleigh Dickinson Knights", espn_id: "161"}
+  "FGCU": {espn_name: "Florida Gulf Coast Eagles", espn_id: "526"}
+  "FIU": {espn_name: "Florida International Panthers", espn_id: "2229"}
+  "FLA": {espn_name: "Florida Gators", espn_id: "57"}
+  "FOR": {espn_name: "Fordham Rams", espn_id: "2230"}
+  "FRES": {espn_name: "Fresno State Bulldogs", espn_id: "278"}
+  "FSU": {espn_name: "Florida State Seminoles", espn_id: "52"}
+  "FUR": {espn_name: "Furman Paladins", espn_id: "231"}
+  "GASO": {espn_name: "Georgia Southern Eagles", espn_id: "290"}
+  "GAST": {espn_name: "Georgia State Panthers", espn_id: "2247"}
+  "GB": {espn_name: "Green Bay Phoenix", espn_id: "2739"}
+  "GCU": {espn_name: "Grand Canyon Lopes", espn_id: "2253"}
+  "GMU": {espn_name: "George Mason Patriots", espn_id: "2244"}
+  "GONZ": {espn_name: "Gonzaga Bulldogs", espn_id: "2250"}
+  "GRAM": {espn_name: "Grambling Tigers", espn_id: "2755"}
+  "GT": {espn_name: "Georgia Tech Yellow Jackets", espn_id: "59"}
+  "GTWN": {espn_name: "Georgetown Hoyas", espn_id: "46"}
+  "GW": {espn_name: "George Washington Revolutionaries", espn_id: "45"}
+  "GWEB": {espn_name: "Gardner-Webb Runnin' Bulldogs", espn_id: "2241"}
+  "HALL": {espn_name: "Seton Hall Pirates", espn_id: "2550"}
+  "HAMP": {espn_name: "Hampton Pirates", espn_id: "2261"}
+  "HART": {espn_name: "Hartford Hawks", espn_id: "42"}
+  "HARV": {espn_name: "Harvard Crimson", espn_id: "108"}
+  "HAW": {espn_name: "Hawai'i Rainbow Warriors", espn_id: "62"}
+  "HC": {espn_name: "Holy Cross Crusaders", espn_id: "107"}
+  "HCU": {espn_name: "Houston Christian Huskies", espn_id: "2277"}
+  "HOF": {espn_name: "Hofstra Pride", espn_id: "2275"}
+  "HOU": {espn_name: "Houston Cougars", espn_id: "248"}
+  "HOW": {espn_name: "Howard Bison", espn_id: "47"}
+  "HPU": {espn_name: "High Point Panthers", espn_id: "2272"}
+  "IDHO": {espn_name: "Idaho Vandals", espn_id: "70"}
+  "IDST": {espn_name: "Idaho State Bengals", espn_id: "304"}
+  "ILL": {espn_name: "Illinois Fighting Illini", espn_id: "356"}
+  "ILST": {espn_name: "Illinois State Redbirds", espn_id: "2287"}
+  "INST": {espn_name: "Indiana State Sycamores", espn_id: "282"}
+  "IONA": {espn_name: "Iona Gaels", espn_id: "314"}
+  "IOWA": {espn_name: "Iowa Hawkeyes", espn_id: "2294"}
+  "ISU": {espn_name: "Iowa State Cyclones", espn_id: "66"}
+  "IU": {espn_name: "Indiana Hoosiers", espn_id: "84"}
+  "IUIN": {espn_name: "IU Indianapolis Jaguars", espn_id: "85"}
+  "JAX": {espn_name: "Jacksonville Dolphins", espn_id: "294"}
+  "JKST": {espn_name: "Jackson State Tigers", espn_id: "2296"}
+  "JMU": {espn_name: "James Madison Dukes", espn_id: "256"}
+  "JOES": {espn_name: "Saint Joseph's Hawks", espn_id: "2603"}
+  "JXST": {espn_name: "Jacksonville State Gamecocks", espn_id: "55"}
+  "KC": {espn_name: "Kansas City Roos", espn_id: "140"}
+  "KENN": {espn_name: "Kennesaw State Owls", espn_id: "338"}
+  "KENT": {espn_name: "Kent State Golden Flashes", espn_id: "2309"}
+  "KSU": {espn_name: "Kansas State Wildcats", espn_id: "2306"}
+  "KU": {espn_name: "Kansas Jayhawks", espn_id: "2305"}
+  "L-MD": {espn_name: "Loyola Maryland Greyhounds", espn_id: "2352"}
+  "LAF": {espn_name: "Lafayette Leopards", espn_id: "322"}
+  "LAM": {espn_name: "Lamar Cardinals", espn_id: "2320"}
+  "LAS": {espn_name: "La Salle Explorers", espn_id: "2325"}
+  "LBSU": {espn_name: "Long Beach State Beach", espn_id: "299"}
+  "LEH": {espn_name: "Lehigh Mountain Hawks", espn_id: "2329"}
+  "LEM": {espn_name: "Le Moyne Dolphins", espn_id: "2330"}
+  "LIB": {espn_name: "Liberty Flames", espn_id: "2335"}
+  "LIN": {espn_name: "Lindenwood Lions", espn_id: "2815"}
+  "LIP": {espn_name: "Lipscomb Bisons", espn_id: "288"}
+  "LIU": {espn_name: "Long Island University Sharks", espn_id: "112358"}
+  "LMU": {espn_name: "Loyola Marymount Lions", espn_id: "2351"}
+  "LONG": {espn_name: "Longwood Lancers", espn_id: "2344"}
+  "LOU": {espn_name: "Louisville Cardinals", espn_id: "97"}
+  "LR": {espn_name: "Little Rock Trojans", espn_id: "2031"}
+  "LSU": {espn_name: "LSU Tigers", espn_id: "99"}
+  "LT": {espn_name: "Louisiana Tech Bulldogs", espn_id: "2348"}
+  "LUC": {espn_name: "Loyola Chicago Ramblers", espn_id: "2350"}
+  "M-OH": {espn_name: "Miami (OH) RedHawks", espn_id: "193"}
+  "MAN": {espn_name: "Manhattan Jaspers", espn_id: "2363"}
+  "MARQ": {espn_name: "Marquette Golden Eagles", espn_id: "269"}
+  "MASS": {espn_name: "Massachusetts Minutemen", espn_id: "113"}
+  "MCN": {espn_name: "McNeese Cowboys", espn_id: "2377"}
+  "MD": {espn_name: "Maryland Terrapins", espn_id: "120"}
+  "ME": {espn_name: "Maine Black Bears", espn_id: "311"}
+  "MEM": {espn_name: "Memphis Tigers", espn_id: "235"}
+  "MER": {espn_name: "Mercer Bears", espn_id: "2382"}
+  "MERC": {espn_name: "Mercyhurst Lakers", espn_id: "2385"}
+  "MIA": {espn_name: "Miami Hurricanes", espn_id: "2390"}
+  "MICH": {espn_name: "Michigan Wolverines", espn_id: "130"}
+  "MILW": {espn_name: "Milwaukee Panthers", espn_id: "270"}
+  "MINN": {espn_name: "Minnesota Golden Gophers", espn_id: "135"}
+  "MISS": {espn_name: "Ole Miss Rebels", espn_id: "145"}
+  "MIZ": {espn_name: "Missouri Tigers", espn_id: "142"}
+  "MONM": {espn_name: "Monmouth Hawks", espn_id: "2405"}
+  "MONT": {espn_name: "Montana Grizzlies", espn_id: "149"}
+  "MORE": {espn_name: "Morehead State Eagles", espn_id: "2413"}
+  "MORG": {espn_name: "Morgan State Bears", espn_id: "2415"}
+  "MOST": {espn_name: "Missouri State Bears", espn_id: "2623"}
+  "MRMK": {espn_name: "Merrimack Warriors", espn_id: "2771"}
+  "MRSH": {espn_name: "Marshall Thundering Herd", espn_id: "276"}
+  "MRST": {espn_name: "Marist Red Foxes", espn_id: "2368"}
+  "MSM": {espn_name: "Mount St. Mary's Mountaineers", espn_id: "116"}
+  "MSST": {espn_name: "Mississippi State Bulldogs", espn_id: "344"}
+  "MSU": {espn_name: "Michigan State Spartans", espn_id: "127"}
+  "MTST": {espn_name: "Montana State Bobcats", espn_id: "147"}
+  "MTSU": {espn_name: "Middle Tennessee Blue Raiders", espn_id: "2393"}
+  "MUR": {espn_name: "Murray State Racers", espn_id: "93"}
+  "MVSU": {espn_name: "Mississippi Valley State Delta Devils", espn_id: "2400"}
+  "NAU": {espn_name: "Northern Arizona Lumberjacks", espn_id: "2464"}
+  "NAVY": {espn_name: "Navy Midshipmen", espn_id: "2426"}
+  "NCAT": {espn_name: "North Carolina A&T Aggies", espn_id: "2448"}
+  "NCCU": {espn_name: "North Carolina Central Eagles", espn_id: "2428"}
+  "NCSU": {espn_name: "NC State Wolfpack", espn_id: "152"}
+  "ND": {espn_name: "Notre Dame Fighting Irish", espn_id: "87"}
+  "NDSU": {espn_name: "North Dakota State Bison", espn_id: "2449"}
+  "NE": {espn_name: "Northeastern Huskies", espn_id: "111"}
+  "NEB": {espn_name: "Nebraska Cornhuskers", espn_id: "158"}
+  "NEV": {espn_name: "Nevada Wolf Pack", espn_id: "2440"}
+  "NHVN": {espn_name: "New Haven Chargers", espn_id: "2441"}
+  "NIA": {espn_name: "Niagara Purple Eagles", espn_id: "315"}
+  "NICH": {espn_name: "Nicholls Colonels", espn_id: "2447"}
+  "NIU": {espn_name: "Northern Illinois Huskies", espn_id: "2459"}
+  "NJIT": {espn_name: "NJIT Highlanders", espn_id: "2885"}
+  "NKU": {espn_name: "Northern Kentucky Norse", espn_id: "94"}
+  "NMSU": {espn_name: "New Mexico State Aggies", espn_id: "166"}
+  "NOLA": {espn_name: "LSU New Orleans Privateers", espn_id: "2443"}
+  "NORF": {espn_name: "Norfolk State Spartans", espn_id: "2450"}
+  "NU": {espn_name: "Northwestern Wildcats", espn_id: "77"}
+  "NWST": {espn_name: "Northwestern State Demons", espn_id: "2466"}
+  "OAK": {espn_name: "Oakland Golden Grizzlies", espn_id: "2473"}
+  "ODU": {espn_name: "Old Dominion Monarchs", espn_id: "295"}
+  "OHIO": {espn_name: "Ohio Bobcats", espn_id: "195"}
+  "OKST": {espn_name: "Oklahoma State Cowboys", espn_id: "197"}
+  "OMA": {espn_name: "Omaha Mavericks", espn_id: "2437"}
+  "ORE": {espn_name: "Oregon Ducks", espn_id: "2483"}
+  "ORST": {espn_name: "Oregon State Beavers", espn_id: "204"}
+  "ORU": {espn_name: "Oral Roberts Golden Eagles", espn_id: "198"}
+  "OSU": {espn_name: "Ohio State Buckeyes", espn_id: "194"}
+  "OU": {espn_name: "Oklahoma Sooners", espn_id: "201"}
+  "PAC": {espn_name: "Pacific Tigers", espn_id: "279"}
+  "PENN": {espn_name: "Pennsylvania Quakers", espn_id: "219"}
+  "PEPP": {espn_name: "Pepperdine Waves", espn_id: "2492"}
+  "PFW": {espn_name: "Purdue Fort Wayne Mastodons", espn_id: "2870"}
+  "PITT": {espn_name: "Pittsburgh Panthers", espn_id: "221"}
+  "PORT": {espn_name: "Portland Pilots", espn_id: "2501"}
+  "PRES": {espn_name: "Presbyterian Blue Hose", espn_id: "2506"}
+  "PRIN": {espn_name: "Princeton Tigers", espn_id: "163"}
+  "PROV": {espn_name: "Providence Friars", espn_id: "2507"}
+  "PRST": {espn_name: "Portland State Vikings", espn_id: "2502"}
+  "PSU": {espn_name: "Penn State Nittany Lions", espn_id: "213"}
+  "PUR": {espn_name: "Purdue Boilermakers", espn_id: "2509"}
+  "PV": {espn_name: "Prairie View A&M Panthers", espn_id: "2504"}
+  "QUC": {espn_name: "Queens University Royals", espn_id: "2511"}
+  "QUIN": {espn_name: "Quinnipiac Bobcats", espn_id: "2514"}
+  "RAD": {espn_name: "Radford Highlanders", espn_id: "2515"}
+  "RGV": {espn_name: "UT Rio Grande Valley Vaqueros", espn_id: "292"}
+  "RICE": {espn_name: "Rice Owls", espn_id: "242"}
+  "RICH": {espn_name: "Richmond Spiders", espn_id: "257"}
+  "RID": {espn_name: "Rider Broncs", espn_id: "2520"}
+  "RMU": {espn_name: "Robert Morris Colonials", espn_id: "2523"}
+  "RUTG": {espn_name: "Rutgers Scarlet Knights", espn_id: "164"}
+  "SAC": {espn_name: "Sacramento State Hornets", espn_id: "16"}
+  "SAM": {espn_name: "Samford Bulldogs", espn_id: "2535"}
+  "SAV": {espn_name: "Savannah State Tigers", espn_id: "2542"}
+  "SBU": {espn_name: "St. Bonaventure Bonnies", espn_id: "179"}
+  "SC": {espn_name: "South Carolina Gamecocks", espn_id: "2579"}
+  "SCST": {espn_name: "South Carolina State Bulldogs", espn_id: "2569"}
+  "SCU": {espn_name: "Santa Clara Broncos", espn_id: "2541"}
+  "SDAK": {espn_name: "South Dakota Coyotes", espn_id: "233"}
+  "SDST": {espn_name: "South Dakota State Jackrabbits", espn_id: "2571"}
+  "SDSU": {espn_name: "San Diego State Aztecs", espn_id: "21"}
+  "SEA": {espn_name: "Seattle U Redhawks", espn_id: "2547"}
+  "SELA": {espn_name: "SE Louisiana Lions", espn_id: "2545"}
+  "SEMO": {espn_name: "Southeast Missouri State Redhawks", espn_id: "2546"}
+  "SF": {espn_name: "San Francisco Dons", espn_id: "2539"}
+  "SFA": {espn_name: "Stephen F. Austin Lumberjacks", espn_id: "2617"}
+  "SFBK": {espn_name: "St. Francis Brooklyn Terriers", espn_id: "2597"}
+  "SFPA": {espn_name: "Saint Francis Red Wolves", espn_id: "2598"}
+  "SHSU": {espn_name: "Sam Houston Bearkats", espn_id: "2534"}
+  "SHU": {espn_name: "Sacred Heart Pioneers", espn_id: "2529"}
+  "SIE": {espn_name: "Siena Saints", espn_id: "2561"}
+  "SIU": {espn_name: "Southern Illinois Salukis", espn_id: "79"}
+  "SIUE": {espn_name: "SIU Edwardsville Cougars", espn_id: "2565"}
+  "SJSU": {espn_name: "San Jos\u00e9 State Spartans", espn_id: "23"}
+  "SJU": {espn_name: "St. John's Red Storm", espn_id: "2599"}
+  "SLU": {espn_name: "Saint Louis Billikens", espn_id: "139"}
+  "SMC": {espn_name: "Saint Mary's Gaels", espn_id: "2608"}
+  "SMU": {espn_name: "SMU Mustangs", espn_id: "2567"}
+  "SOU": {espn_name: "Southern Jaguars", espn_id: "2582"}
+  "SPU": {espn_name: "Saint Peter's Peacocks", espn_id: "2612"}
+  "STAN": {espn_name: "Stanford Cardinal", espn_id: "24"}
+  "STBK": {espn_name: "Stony Brook Seawolves", espn_id: "2619"}
+  "STET": {espn_name: "Stetson Hatters", espn_id: "56"}
+  "STMN": {espn_name: "St. Thomas Tommies", espn_id: "2900"}
+  "STO": {espn_name: "Stonehill Skyhawks", espn_id: "284"}
+  "SUU": {espn_name: "Southern Utah Thunderbirds", espn_id: "253"}
+  "SYR": {espn_name: "Syracuse Orange", espn_id: "183"}
+  "TA&M": {espn_name: "Texas A&M Aggies", espn_id: "245"}
+  "TAR": {espn_name: "Tarleton State Texans", espn_id: "2627"}
+  "TCU": {espn_name: "TCU Horned Frogs", espn_id: "2628"}
+  "TEM": {espn_name: "Temple Owls", espn_id: "218"}
+  "TENN": {espn_name: "Tennessee Volunteers", espn_id: "2633"}
+  "TEX": {espn_name: "Texas Longhorns", espn_id: "251"}
+  "TLSA": {espn_name: "Tulsa Golden Hurricane", espn_id: "202"}
+  "TNST": {espn_name: "Tennessee State Tigers", espn_id: "2634"}
+  "TNTC": {espn_name: "Tennessee Tech Golden Eagles", espn_id: "2635"}
+  "TOL": {espn_name: "Toledo Rockets", espn_id: "2649"}
+  "TOW": {espn_name: "Towson Tigers", espn_id: "119"}
+  "TROY": {espn_name: "Troy Trojans", espn_id: "2653"}
+  "TTU": {espn_name: "Texas Tech Red Raiders", espn_id: "2641"}
+  "TULN": {espn_name: "Tulane Green Wave", espn_id: "2655"}
+  "TXSO": {espn_name: "Texas Southern Tigers", espn_id: "2640"}
+  "TXST": {espn_name: "Texas State Bobcats", espn_id: "326"}
+  "UAB": {espn_name: "UAB Blazers", espn_id: "5"}
+  "UALB": {espn_name: "UAlbany Great Danes", espn_id: "399"}
+  "UAPB": {espn_name: "Arkansas-Pine Bluff Golden Lions", espn_id: "2029"}
+  "UCD": {espn_name: "UC Davis Aggies", espn_id: "302"}
+  "UCF": {espn_name: "UCF Knights", espn_id: "2116"}
+  "UCI": {espn_name: "UC Irvine Anteaters", espn_id: "300"}
+  "UCLA": {espn_name: "UCLA Bruins", espn_id: "26"}
+  "UCR": {espn_name: "UC Riverside Highlanders", espn_id: "27"}
+  "UCSB": {espn_name: "UC Santa Barbara Gauchos", espn_id: "2540"}
+  "UCSD": {espn_name: "UC San Diego Tritons", espn_id: "28"}
+  "UGA": {espn_name: "Georgia Bulldogs", espn_id: "61"}
+  "UIC": {espn_name: "UIC Flames", espn_id: "82"}
+  "UIW": {espn_name: "Incarnate Word Cardinals", espn_id: "2916"}
+  "UK": {espn_name: "Kentucky Wildcats", espn_id: "96"}
+  "UL": {espn_name: "Louisiana Ragin' Cajuns", espn_id: "309"}
+  "ULM": {espn_name: "UL Monroe Warhawks", espn_id: "2433"}
+  "UMBC": {espn_name: "UMBC Retrievers", espn_id: "2378"}
+  "UMES": {espn_name: "Maryland Eastern Shore Hawks", espn_id: "2379"}
+  "UML": {espn_name: "UMass Lowell River Hawks", espn_id: "2349"}
+  "UNA": {espn_name: "North Alabama Lions", espn_id: "2453"}
+  "UNC": {espn_name: "North Carolina Tar Heels", espn_id: "153"}
+  "UNCA": {espn_name: "UNC Asheville Bulldogs", espn_id: "2427"}
+  "UNCG": {espn_name: "UNC Greensboro Spartans", espn_id: "2430"}
+  "UNCO": {espn_name: "Northern Colorado Bears", espn_id: "2458"}
+  "UNCW": {espn_name: "UNC Wilmington Seahawks", espn_id: "350"}
+  "UND": {espn_name: "North Dakota Fighting Hawks", espn_id: "155"}
+  "UNF": {espn_name: "North Florida Ospreys", espn_id: "2454"}
+  "UNH": {espn_name: "New Hampshire Wildcats", espn_id: "160"}
+  "UNI": {espn_name: "Northern Iowa Panthers", espn_id: "2460"}
+  "UNLV": {espn_name: "UNLV Rebels", espn_id: "2439"}
+  "UNM": {espn_name: "New Mexico Lobos", espn_id: "167"}
+  "UNT": {espn_name: "North Texas Mean Green", espn_id: "249"}
+  "UPST": {espn_name: "South Carolina Upstate Spartans", espn_id: "2908"}
+  "URI": {espn_name: "Rhode Island Rams", espn_id: "227"}
+  "USA": {espn_name: "South Alabama Jaguars", espn_id: "6"}
+  "USC": {espn_name: "USC Trojans", espn_id: "30"}
+  "USD": {espn_name: "San Diego Toreros", espn_id: "301"}
+  "USF": {espn_name: "South Florida Bulls", espn_id: "58"}
+  "USI": {espn_name: "Southern Indiana Screaming Eagles", espn_id: "88"}
+  "USM": {espn_name: "Southern Miss Golden Eagles", espn_id: "2572"}
+  "USU": {espn_name: "Utah State Aggies", espn_id: "328"}
+  "UTA": {espn_name: "UT Arlington Mavericks", espn_id: "250"}
+  "UTAH": {espn_name: "Utah Utes", espn_id: "254"}
+  "UTC": {espn_name: "Chattanooga Mocs", espn_id: "236"}
+  "UTEP": {espn_name: "UTEP Miners", espn_id: "2638"}
+  "UTM": {espn_name: "UT Martin Skyhawks", espn_id: "2630"}
+  "UTSA": {espn_name: "UTSA Roadrunners", espn_id: "2636"}
+  "UTU": {espn_name: "Utah Tech Trailblazers", espn_id: "3101"}
+  "UVA": {espn_name: "Virginia Cavaliers", espn_id: "258"}
+  "UVM": {espn_name: "Vermont Catamounts", espn_id: "261"}
+  "UVU": {espn_name: "Utah Valley Wolverines", espn_id: "3084"}
+  "UWF": {espn_name: "West Florida Argonauts", espn_id: "2697"}
+  "VAL": {espn_name: "Valparaiso Beacons", espn_id: "2674"}
+  "VAN": {espn_name: "Vanderbilt Commodores", espn_id: "238"}
+  "VCU": {espn_name: "VCU Rams", espn_id: "2670"}
+  "VILL": {espn_name: "Villanova Wildcats", espn_id: "222"}
+  "VMI": {espn_name: "VMI Keydets", espn_id: "2678"}
+  "VT": {espn_name: "Virginia Tech Hokies", espn_id: "259"}
+  "W&M": {espn_name: "William & Mary Tribe", espn_id: "2729"}
+  "WAG": {espn_name: "Wagner Seahawks", espn_id: "2681"}
+  "WAKE": {espn_name: "Wake Forest Demon Deacons", espn_id: "154"}
+  "WASH": {espn_name: "Washington Huskies", espn_id: "264"}
+  "WCU": {espn_name: "Western Carolina Catamounts", espn_id: "2717"}
+  "WEB": {espn_name: "Weber State Wildcats", espn_id: "2692"}
+  "WGA": {espn_name: "West Georgia Wolves", espn_id: "2698"}
+  "WICH": {espn_name: "Wichita State Shockers", espn_id: "2724"}
+  "WIN": {espn_name: "Winthrop Eagles", espn_id: "2737"}
+  "WIS": {espn_name: "Wisconsin Badgers", espn_id: "275"}
+  "WIU": {espn_name: "Western Illinois Leathernecks", espn_id: "2710"}
+  "WKU": {espn_name: "Western Kentucky Hilltoppers", espn_id: "98"}
+  "WMU": {espn_name: "Western Michigan Broncos", espn_id: "2711"}
+  "WOF": {espn_name: "Wofford Terriers", espn_id: "2747"}
+  "WRST": {espn_name: "Wright State Raiders", espn_id: "2750"}
+  "WSSU": {espn_name: "Winston-Salem State Rams", espn_id: "2736"}
+  "WSU": {espn_name: "Washington State Cougars", espn_id: "265"}
+  "WVU": {espn_name: "West Virginia Mountaineers", espn_id: "277"}
+  "WYO": {espn_name: "Wyoming Cowboys", espn_id: "2751"}
+  "XAV": {espn_name: "Xavier Musketeers", espn_id: "2752"}
+  "YALE": {espn_name: "Yale Bulldogs", espn_id: "43"}
+  "YSU": {espn_name: "Youngstown State Penguins", espn_id: "2754"}

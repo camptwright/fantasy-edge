@@ -122,3 +122,22 @@ one (`espn_sports`), not a new provider.
 | 3 | Ratings + backtest on 2010-2025 tournaments |
 | 4 (mid-Jan) | Live game forecasts graded vs Pinnacle; title odds vs futures |
 | ~12 (Selection Sunday) | Bracket simulation + pool optimiser on the real field |
+
+## NCAAB ingestion status (2026-12-18)
+
+Live as research sport `ncaab` (`settings.research_sports`; deliberately
+not in `supported_sports`, so no published signals, daily evaluation, prop
+board, freshness checks or Odds API spend):
+
+- ESPN Division I scoreboard in the regular ESPN sync: schedule, scores,
+  neutral site, `games.event_note` (tournament / region / round), poll rank
+  or tournament seed as `team_game_stats.curated_rank`, scoreboard odds
+  (DraftKings via ESPN) as live lines, baseline Elo.
+- `fantasy.sync_ncaab_box` every 30 min: team box scores (FG/3P/FT made and
+  attempted, offensive/defensive rebounds, turnovers, ...; enough for
+  possessions) and pickcenter closing spread/total for newly final games.
+- `scripts/backfill_ncaab.py`: seasons 2010-2027 scores, one Elo replay,
+  then box scores newest season first (~90k summaries at ~4 requests/s).
+- Pinnacle/Bovada NCAAB lines are not ingested yet: their team names
+  ("Cal Irvine", "Charlotte U") need a name map first. Needed later for
+  the title-futures benchmark.

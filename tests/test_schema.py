@@ -19,6 +19,7 @@ EXPECTED_TABLES = {
     "team_market_lines",
     "player_prop_lines",
     "player_game_stats",
+    "team_game_stats",
     "player_snap_counts",
     "model_artifacts",
     "model_predictions",

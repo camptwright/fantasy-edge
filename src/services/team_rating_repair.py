@@ -66,7 +66,8 @@ async def retry_deferred(db):
     from config.settings import get_settings
     import uuid
     retried = []
-    for sport in get_settings().supported_sports:
+    settings = get_settings()
+    for sport in (*settings.supported_sports, *settings.research_sports):
         await lock_sport(db, sport)
         # One durable latest audit per sport. A successful replay closes older deferrals.
         latest = await db.scalar(select(IngestionRun).where(

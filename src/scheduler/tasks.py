@@ -212,6 +212,19 @@ def sync_nba_players() -> dict:
     return asyncio.run(run())
 
 
+@celery_app.task(name="fantasy.sync_ncaab_box", soft_time_limit=600, time_limit=660)
+def sync_ncaab_box() -> dict:
+    """Men's college basketball team box scores + closing lines for newly final games (src/ingest/ncaab_box.py).
+
+    History is backfilled once by scripts/backfill_ncaab.py; this keeps up with new finals."""
+    async def run() -> dict:
+        from src.ingest.ncaab_box import sync_ncaab_box as sync
+        async with get_worker_db() as db:
+            return await sync(db)
+
+    return asyncio.run(run())
+
+
 @celery_app.task(name="fantasy.sync_bovada")
 def sync_bovada() -> dict[str, int]:
     async def run() -> dict[str, int]:

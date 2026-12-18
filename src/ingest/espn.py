@@ -56,7 +56,9 @@ _SEVENTEEN_GAME_SEASON_START = 2021
 # NCAAF's `groups=80` scope the scoreboard to FBS - verified live 2026-08-29
 # against a real November Saturday (45 games, zero non-FBS opponents).
 # Without it, ESPN also returns FCS-only matchups this app doesn't model.
-_ESPN_SCOREBOARD_PARAMS = {"nfl": {}, "ncaaf": {"groups": "80"}}
+# NCAAB's `groups=50` is Division I - verified live 2026-12-17/18 (~150
+# games on a February Saturday; NCAA tournament games carry tournamentId 22).
+_ESPN_SCOREBOARD_PARAMS = {"nfl": {}, "ncaaf": {"groups": "80"}, "ncaab": {"groups": "50"}}
 
 
 def scoreboard_dates(days_ahead=7, dates=None):
@@ -205,7 +207,9 @@ async def _upsert_event(
             home_seen = True
         else:
             away_seen = True
-        team_name = (competitor.get("team") or {}).get("displayName")
+        # NCAAB resolves by ESPN team id: ~370 schools, several renamed since
+        # 2010, and ESPN serves historical events under current names.
+        team_name = (competitor.get("team") or {}).get("id" if sport == "ncaab" else "displayName")
         if not team_name:
             continue
         try:
@@ -261,11 +265,33 @@ async def _upsert_event(
     _apply_scores(game, home_score, away_score, home_seen, away_seen)
     game.home_team_id, game.away_team_id = home.id, away.id
     await db.flush()
+    if sport == "ncaab":
+        await _ncaab_context(db, game, competition, home.id, away.id)
     if not was_final and game.status == "final":
         await update_ratings_after_game(db, game)
     elif was_final:
         await repair_changed_score(db, game, old_score)
     return game
+
+
+async def _ncaab_context(db: AsyncSession, game: Game, competition: dict[str, Any], home_id, away_id) -> None:
+    """Game note (tournament/round/region) and each side's curatedRank.
+
+    curatedRank is the poll ranking (1-25; 99 = unranked, not stored) in
+    regular-season games and the tournament SEED in NCAA tournament games
+    (verified live 2010-2026: e.g. 2010 South 1st round DUKE 1 vs UAPB 16)."""
+    from src.ingest.ncaab_box import upsert_team_stats
+    note = next((n.get("headline") for n in competition.get("notes") or [] if n.get("headline")), None)
+    if note:
+        game.event_note = str(note)[:160]
+    ranks = {}
+    for competitor in competition.get("competitors") or []:
+        rank = (competitor.get("curatedRank") or {}).get("current")
+        team = home_id if competitor.get("homeAway") == "home" else away_id
+        if isinstance(rank, int) and not isinstance(rank, bool) and 1 <= rank <= 25:
+            ranks[team] = {"curated_rank": float(rank)}
+    if ranks:
+        await upsert_team_stats(db, game.id, ranks, source=SOURCE)
 
 
 def _kickoff_from_event(event: dict[str, Any]) -> datetime | None:

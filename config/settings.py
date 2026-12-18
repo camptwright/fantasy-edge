@@ -36,10 +36,18 @@ class Settings(BaseSettings):
     # here implies a Sleeper integration.
     supported_sports: tuple[str, ...] = ("nfl", "ncaaf", "nba", "mlb", "nhl")
 
+    # Research-only sports: ingested and modeled for the Experiments lab, but
+    # deliberately NOT in supported_sports, so they get no published signals,
+    # daily evaluation/backtest, prop board, health freshness checks or Odds
+    # API spend. "ncaab" = men's college basketball (added 2026-12-18 for the
+    # March Madness research model, docs/2026-12-17-mlb-and-ncaab-plan.md).
+    research_sports: tuple[str, ...] = ("ncaab",)
+
     espn_base_urls: dict[str, str] = {
         "nfl": "https://site.api.espn.com/apis/site/v2/sports/football/nfl",
         "ncaaf": "https://site.api.espn.com/apis/site/v2/sports/football/college-football",
         "nba": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba",
+        "ncaab": "https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball",
     }
     # Subset of supported_sports whose schedule/scores come from ESPN
     # (src/scheduler/tasks.py's sync_espn loops this, not supported_sports
@@ -48,7 +56,7 @@ class Settings(BaseSettings):
     # src/ingest/nhl.py), which the free-source research rates well above
     # ESPN's undocumented scoreboard for reliability, so ESPN is not run
     # redundantly alongside either.
-    espn_sports: tuple[str, ...] = ("nfl", "ncaaf", "nba")
+    espn_sports: tuple[str, ...] = ("nfl", "ncaaf", "nba", "ncaab")
 
     # statsapi.mlb.com - official, unauthenticated, no documented rate
     # limit. MLB's primary schedule/score source (see espn_sports above).
