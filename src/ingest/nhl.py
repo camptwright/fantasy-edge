@@ -19,7 +19,7 @@ lookup in resolve_team(), no espn_name fallback needed.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -55,33 +55,62 @@ _STATUS_MAP = {
 _GAME_TYPE_MAP = {1: "PRE", 2: "REG"}
 
 
+async def stale_week_starts(db: AsyncSession, *, now: datetime | None = None,
+                            lookback_days: int = 60, limit: int = 4) -> list[str]:
+    """Week starts (YYYY-MM-DD) covering past games still not final.
+
+    NHL schedule dates are US local, so an evening game's UTC kickoff falls on
+    the next UTC day; starting each week one day before the kickoff covers
+    both. Oldest first and capped, so a backlog drains across polls."""
+    now = now or datetime.now(timezone.utc)
+    kickoffs = (await db.scalars(select(Game.game_time).where(
+        Game.sport == "nhl", Game.status.in_(("scheduled", "in_progress")),
+        Game.game_time.is_not(None), Game.game_time < now - timedelta(hours=6),
+        Game.game_time > now - timedelta(days=lookback_days)))).all()
+    starts: list[date] = []
+    for day in sorted({(k - timedelta(days=1)).date() for k in kickoffs}):
+        if not starts or day >= starts[-1] + timedelta(days=7):
+            starts.append(day)
+    return [f"{d:%Y-%m-%d}" for d in starts[:limit]]
+
+
 async def sync_schedule(db: AsyncSession, days_ahead: int = 7, start_date: str | None = None) -> int:
-    """`start_date` (YYYY-MM-DD) overrides today - used by
+    """`start_date` (YYYY-MM-DD) overrides the live window - used by
     scripts/bootstrap_ratings.py to backfill past weeks. `days_ahead` is
     honored by however many /schedule/{date} calls (each a 7-day window)
-    are needed to cover it, not a raw day count passed to the API."""
+    are needed to cover it, not a raw day count passed to the API.
+
+    The live window starts yesterday, not today: NHL dates are US local and
+    evening games start after midnight UTC, so a window starting at the UTC
+    date dropped every game still being played and left it "scheduled"
+    forever. Weeks holding older unfinished games are re-fetched too."""
+    windows: list[tuple[str, int]]
     if start_date is None:
-        start_date = f"{datetime.now(timezone.utc).date():%Y-%m-%d}"
+        yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+        windows = [(f"{yesterday:%Y-%m-%d}", days_ahead + 1)]
+        windows += [(week, 7) for week in await stale_week_starts(db)]
+    else:
+        windows = [(start_date, days_ahead)]
 
     async with record_run(db, SOURCE) as run:
-        cursor = start_date
-        weeks_needed = max(1, -(-days_ahead // 7))  # ceil division
         async with httpx.AsyncClient(timeout=20.0) as client:
-            for _ in range(weeks_needed):
-                response = await client.get(
-                    f"{get_settings().nhl_api_base_url}/schedule/{cursor}"
-                )
-                response.raise_for_status()
-                payload = response.json()
+            for cursor, span in windows:
+                weeks_needed = max(1, -(-span // 7))  # ceil division
+                for _ in range(weeks_needed):
+                    response = await client.get(
+                        f"{get_settings().nhl_api_base_url}/schedule/{cursor}"
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
 
-                for day in payload.get("gameWeek", []):
-                    for game in day.get("games", []):
-                        if await _upsert_game(db, game, run):
-                            run.rows_written += 1
+                    for day in payload.get("gameWeek", []):
+                        for game in day.get("games", []):
+                            if await _upsert_game(db, game, run):
+                                run.rows_written += 1
 
-                cursor = payload.get("nextStartDate")
-                if not cursor:
-                    break
+                    cursor = payload.get("nextStartDate")
+                    if not cursor:
+                        break
         await db.commit()
         return run.rows_written
 

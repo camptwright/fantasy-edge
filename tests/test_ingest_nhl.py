@@ -11,7 +11,9 @@ import pytest
 from sqlalchemy import select
 
 from src.ingest.identity import resolve_team
-from src.ingest.nhl import _upsert_game, sync_schedule
+from datetime import datetime, timezone
+
+from src.ingest.nhl import _upsert_game, stale_week_starts, sync_schedule
 from src.models.facts import Game
 from src.models.ratings import TeamRating
 
@@ -108,6 +110,24 @@ async def test_unresolvable_team_is_parked_not_raised(db):
 
     row = await db.scalar(select(Game).where(Game.nhl_game_id == "999002"))
     assert row is None
+
+
+async def test_unfinished_past_games_are_rescheduled_for_a_refetch(db):
+    # An evening game whose UTC kickoff is past midnight: its US-local date is
+    # the day before, so the refetch week must start a day before the kickoff.
+    for game_id, kickoff, state in (
+        (999101, "2026-12-11T00:00:00Z", "FUT"),   # stuck, week of 12-10
+        (999102, "2026-12-13T00:30:00Z", "LIVE"),  # stuck, inside that week
+        (999103, "2026-12-20T00:00:00Z", "FUT"),   # stuck, next week
+        (999104, "2026-12-12T00:00:00Z", "OFF"),   # final: ignored
+        (999105, "2026-12-21T00:00:00Z", "FUT"),   # future: ignored
+    ):
+        await _upsert_game(db, _fake_game(game_id=game_id, state=state, start_time_utc=kickoff), _Run())
+    await db.commit()
+
+    now = datetime(2026, 12, 20, 12, tzinfo=timezone.utc)
+    assert await stale_week_starts(db, now=now) == ["2026-12-10", "2026-12-19"]
+    assert await stale_week_starts(db, now=now, limit=1) == ["2026-12-10"]
 
 
 @pytest.mark.live
