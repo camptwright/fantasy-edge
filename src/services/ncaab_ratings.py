@@ -15,6 +15,9 @@ rebuilt from its published description (no code copied):
   final rating times ``carryover`` (roster turnover makes college ratings
   regress hard), worth ``prior_games`` games of evidence. Recent games can
   be weighted up with ``half_life_days``.
+- Blowouts can be damped (``blowout_cap``): beyond the cap, only
+  ``blowout_slope`` of a game's per-100 margin counts, split evenly between
+  the two offenses, so garbage time does not inflate a rating.
 - A game prediction is the expected margin at the expected pace;
   ``P(win) = Phi(margin / sigma)``.
 
@@ -66,6 +69,8 @@ class Params:
     carryover: float = 0.6  # share of last season's (relative) rating kept as this season's prior
     half_life_days: float | None = None  # None = every game counts equally
     sigma: float = 11.0  # sd of the final margin around the prediction
+    blowout_cap: float | None = None  # per-100 margin beyond which a game's margin is damped
+    blowout_slope: float = 0.5  # share of the margin beyond the cap that still counts (0 = hard cap)
 
 
 @dataclass(frozen=True)
@@ -182,10 +187,16 @@ def fit(games: list[GameRow], as_of: date, params: Params = Params(), prior: Rat
         if poss <= 0:
             continue
         venue = 0.0 if g.neutral else 1.0
+        h_eff, a_eff = 100.0 * g.home_pts / poss, 100.0 * g.away_pts / poss
+        if params.blowout_cap is not None and abs(h_eff - a_eff) > params.blowout_cap:
+            margin = h_eff - a_eff
+            damped = np.sign(margin) * (params.blowout_cap + (abs(margin) - params.blowout_cap) * params.blowout_slope)
+            mid = (h_eff + a_eff) / 2
+            h_eff, a_eff = mid + damped / 2, mid - damped / 2
         e_rows.append(([0, 1, 2 + hi, 2 + n + ai], [1.0, venue, 1.0, 1.0]))
-        e_y.append(100.0 * g.home_pts / poss)
+        e_y.append(h_eff)
         e_rows.append(([0, 1, 2 + ai, 2 + n + hi], [1.0, -venue, 1.0, 1.0]))
-        e_y.append(100.0 * g.away_pts / poss)
+        e_y.append(a_eff)
         e_w.extend([wt, wt])
     e_target = np.zeros(2 * n + 2)
     e_pen = np.full(2 * n + 2, lam)

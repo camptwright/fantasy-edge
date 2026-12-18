@@ -56,6 +56,10 @@ TOURNAMENTS = [s for s in range(2010, 2027) if s != 2020]
 TOURNEY = re.compile(r"men.s basketball championship", re.I)
 REGION = re.compile(r"-\s*(\w+)\s+region", re.I)
 FINAL_FOUR = re.compile(r"final four", re.I)
+BLOWOUT_GRID = {  # blowout damping on top of the tuned v1 settings
+    "prior_games": (4.0,), "carryover": (1.0,), "half_life_days": (None,),
+    "blowout_cap": (None, 20.0, 30.0, 40.0), "blowout_slope": (0.0, 0.5),
+}
 POOL_SIZES = (10, 50, 250)
 PUBLIC_SEASONS = (2023, 2024, 2025, 2026)  # ESPN still serves Tournament Challenge pick rates for these
 GRID = {
@@ -186,20 +190,22 @@ def regular_season(seasons, params, prior_map, which) -> list[tuple[GameRow, flo
 
 
 def tune(seasons, grid: dict = GRID) -> tuple[Params, list[dict]]:
+    """Grid search; every key of `grid` is a Params field."""
     table = []
-    for pg, co, hl in itertools.product(*grid.values()):
-        params = Params(prior_games=pg, carryover=co, half_life_days=hl)
+    for values in itertools.product(*grid.values()):
+        setting = dict(zip(grid, values))
+        params = Params(**setting)
         pm = priors(seasons, params)
         preds = regular_season(seasons, params, pm, TRAIN)
         resid = np.array([(g.home_pts - g.away_pts) - m for g, m in preds])
         sigma = fit_sigma([(m, int(g.home_pts > g.away_pts)) for g, m in preds[::5]])
         ll = sum(logloss(normal_cdf(m / sigma), int(g.home_pts > g.away_pts)) for g, m in preds) / len(preds)
-        table.append({"prior_games": pg, "carryover": co, "half_life_days": hl, "n": len(preds),
+        table.append({**setting, "n": len(preds),
                       "rmse": round(float(np.sqrt((resid ** 2).mean())), 3), "sigma": round(sigma, 2),
                       "log_loss": round(ll, 4)})
         print(f"tune {table[-1]}", flush=True)
     best = min(table, key=lambda r: r["log_loss"])
-    return Params(best["prior_games"], best["carryover"], best["half_life_days"], best["sigma"]), table
+    return Params(**{k: best[k] for k in grid}, sigma=best["sigma"]), table
 
 
 # ---------------------------------------------------------------------- elo
@@ -393,10 +399,10 @@ def pool_backtest(tb, real: dict[int, dict[str, list[float]]], names: dict[str, 
 
 # --------------------------------------------------------------------- main
 
-async def main(out_path: str | None, quick: bool) -> None:
+async def main(out_path: str | None, quick: bool, blowout: bool = False) -> None:
     seasons, ranks, lines, names, espn = await load()
     print(f"loaded {sum(map(len, seasons.values()))} games, {len(lines)} closing lines", flush=True)
-    params, grid = (PARAMS, []) if quick else tune(seasons)
+    params, grid = (PARAMS, []) if quick else tune(seasons, BLOWOUT_GRID if blowout else GRID)
     print(f"chosen {params}", flush=True)
 
     pm = priors(seasons, params)
@@ -477,5 +483,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
     ap.add_argument("--quick", action="store_true", help="skip tuning; use the serving PARAMS")
+    ap.add_argument("--blowout", action="store_true", help="tune blowout damping on top of the serving settings")
     args = ap.parse_args()
-    asyncio.run(main(args.out, args.quick))
+    asyncio.run(main(args.out, args.quick, args.blowout))
