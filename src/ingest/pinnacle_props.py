@@ -33,7 +33,10 @@ from src.models.identity import Player
 
 SOURCE = "pinnacle"
 STATS = {"nba": {"Points": "points", "Rebounds": "rebounds", "Assists": "assists",
-                 "Threes Made": "three_pointers_made", "Pts & Rebs & Asts": "points_rebounds_assists"}}
+                 "Threes Made": "three_pointers_made", "Pts & Rebs & Asts": "points_rebounds_assists"},
+         # NHL descriptions verified live 2026-12-17 ("Logan Stankoven Total Shots On Goal").
+         "nhl": {"Shots On Goal": "shots_on_goal", "Points": "points", "Goals": "goals", "Assists": "assists",
+                 "Saves": "saves"}}
 
 
 def stamp(value):

@@ -15,7 +15,7 @@ export type PropRow = {
     model_identity?: { version: string };
     minutes_scenarios?: { scenario: string; minutes: number; projection: number; over_probability: number | null; assumption: string }[];
     role_evidence?: { observed_historical_starts?: number; games?: number };
-  } | null; dvp: { rank: number; teams: number } | null;
+  } | null; dvp: { rank: number; teams: number; group?: string } | null;
   offers: Offer[]; last_seen: string; score: number;
 };
 export type TrackerSummary = { tracked: number; graded: number; wins: number; units: number; roi: number | null;
@@ -33,7 +33,11 @@ export type ParlayResult = { status: string; relaxed?: string; candidates?: numb
 export const STAT_LABELS: Record<string, string> = {
   passing_yards: "Pass yds", passing_attempts: "Pass att", passing_completions: "Completions", passing_touchdowns: "Pass TD",
   passing_interceptions: "INT", rushing_yards: "Rush yds", rushing_attempts: "Carries", receptions: "Receptions", receiving_yards: "Rec yds",
+  shots_on_goal: "Shots on goal", saves: "Saves", blocked_shots: "Blocked shots", power_play_goals: "PP goals",
 };
+const NHL_GROUPS: Record<string, string> = { F: "forwards", D: "defensemen", G: "goalies" };
+/** Who a D-vs-Pos rank is about: NHL ranks by group (forwards, defensemen, goalies), other sports by position. */
+export const dvpGroupLabel = (row: PropRow) => row.sport === "nhl" && row.dvp?.group ? NHL_GROUPS[row.dvp.group] ?? `${row.dvp.group}s` : `${row.dvp?.group ?? row.position}s`;
 export const statLabel = (s: string) => STAT_LABELS[s] ?? s.replaceAll("_", " ");
 export const american = (v: number | null | undefined) => v == null ? "—" : v > 0 ? `+${v}` : `${v}`;
 export const percent = (v: number | null | undefined, digits = 0) => v == null ? "—" : `${(v * 100).toFixed(digits)}%`;

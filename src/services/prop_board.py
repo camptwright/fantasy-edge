@@ -35,7 +35,7 @@ from src.services.forecast_evidence import digest
 from src.services.sharp_pricing import brand
 from src.utils.odds_math import american_to_decimal, american_to_implied, remove_vig_two_way
 
-SPORTS = ("nfl", "ncaaf", "nba")
+SPORTS = ("nfl", "ncaaf", "nba", "nhl")
 FRESH = timedelta(hours=12)        # quotes older than this are dropped
 REFRESH = timedelta(minutes=9)
 TRACK_EV = 0.03
@@ -45,7 +45,12 @@ STATS = {"passing_yards", "passing_attempts", "passing_completions", "passing_to
          "rushing_yards", "rushing_attempts", "receptions", "receiving_yards"}
 NBA_STATS = {"points", "rebounds", "assists", "three_pointers_made", "points_rebounds_assists", "points_rebounds",
              "points_assists", "rebounds_assists", "steals", "blocks", "steals_blocks", "turnovers"}
-SPORT_STATS = {"nfl": STATS, "ncaaf": STATS, "nba": NBA_STATS}
+# NHL: market consensus and hit rates only - no NHL projection engine exists yet.
+NHL_STATS = {"shots_on_goal", "points", "goals", "assists", "saves", "blocked_shots", "hits", "power_play_goals"}
+SPORT_STATS = {"nfl": STATS, "ncaaf": STATS, "nba": NBA_STATS, "nhl": NHL_STATS}
+# D-vs-Pos ranks by position group where a sport's raw positions are too fine to rank.
+DVP_GROUPS = {"nba": {"PG": "G", "SG": "G", "G": "G", "SF": "F", "PF": "F", "F": "F", "C": "C"},
+              "nhl": {"C": "F", "L": "F", "R": "F", "D": "D", "G": "G"}}
 EXCLUDED_BOOKS = {"underdog", "prizepicks"}  # DFS pick'em, not priced two-way offers
 
 
@@ -189,14 +194,8 @@ async def _nfl_context(db, now: datetime, season: int):
     return team_of, latest_team, dvp_ranks(allowed)
 
 
-async def _nba_context(db, history: dict, season: int):
-    """Team per player-game from archived box scores (nba_context); D-vs-Pos by ESPN position G/F/C."""
-    from src.services.nba_context import player_teams
-    from uuid import UUID
-    games = await player_teams(db)
-    team_of = {(UUID(pid), UUID(gid)): UUID(tid) for gid, g in games.items() for pid, tid in g["players"].items()}
-    group = {"PG": "G", "SG": "G", "G": "G", "SF": "F", "PF": "F", "F": "F", "C": "C"}
-    positions = {p.id: group.get(p.position) for p in (await db.scalars(select(Player).where(Player.sport == "nba"))).all()}
+def allowed_by_position(history: dict, team_of: dict, positions: dict, groups: tuple, season: int) -> dict:
+    """D-vs-Pos ranks from every player's games: what each defense allowed per game to each position group."""
     per_game = defaultdict(lambda: defaultdict(float))
     seasons = defaultdict(lambda: {"now": [], "before": []})
     played = {}
@@ -204,7 +203,7 @@ async def _nba_context(db, history: dict, season: int):
         for _, g, stat, value in rows:
             team = team_of.get((pid, g.id))
             pos = positions.get(pid)
-            if team is None or pos not in ("G", "F", "C"):
+            if team is None or pos not in groups:
                 continue
             defense = g.away_team_id if team == g.home_team_id else g.home_team_id
             per_game[(defense, pos, stat)][g.id] += value
@@ -214,7 +213,43 @@ async def _nba_context(db, history: dict, season: int):
             seasons[key]["now" if played[gid] == season else "before"].append(allowed)
     # Early season: this season plus all of last season (not an arbitrary slice of it).
     allowed = {k: (v["now"] if len(v["now"]) >= 4 else v["now"] + v["before"]) for k, v in seasons.items()}
-    return team_of, {}, dvp_ranks(allowed)
+    return dvp_ranks(allowed)
+
+
+async def _nba_context(db, history: dict, season: int):
+    """Team per player-game from archived box scores (nba_context); D-vs-Pos by ESPN position G/F/C."""
+    from src.services.nba_context import player_teams
+    from uuid import UUID
+    games = await player_teams(db)
+    team_of = {(UUID(pid), UUID(gid)): UUID(tid) for gid, g in games.items() for pid, tid in g["players"].items()}
+    group = DVP_GROUPS["nba"]
+    positions = {p.id: group.get(p.position) for p in (await db.scalars(select(Player).where(Player.sport == "nba"))).all()}
+    return team_of, {}, allowed_by_position(history, team_of, positions, ("G", "F", "C"), season)
+
+
+def latest_teams(history: dict, team_of: dict) -> dict:
+    """{player: team in their most recent game} - history rows are newest first."""
+    out = {}
+    for pid, rows in history.items():
+        for _, g, _, _ in rows:
+            team = team_of.get((pid, g.id))
+            if team is not None:
+                out[pid] = team
+                break
+    return out
+
+
+async def _nhl_context(db, history: dict, season: int):
+    """Team per player-game from archived NHL box scores (nhl_context); D-vs-Pos by forward (C/L/R), D and G.
+
+    NHL players carry no current team, so tonight's team is the one from each player's latest game."""
+    from src.services.nhl_context import player_teams
+    from uuid import UUID
+    games = await player_teams(db)
+    team_of = {(UUID(pid), UUID(gid)): UUID(tid) for gid, g in games.items() for pid, tid in g.items()}
+    group = DVP_GROUPS["nhl"]
+    positions = {p.id: group.get(p.position) for p in (await db.scalars(select(Player).where(Player.sport == "nhl"))).all()}
+    return team_of, latest_teams(history, team_of), allowed_by_position(history, team_of, positions, ("F", "D", "G"), season)
 
 
 async def build(db, sport: str, *, now: datetime | None = None) -> dict:
@@ -244,6 +279,9 @@ async def build(db, sport: str, *, now: datetime | None = None) -> dict:
         # D-vs-Pos needs every player's games against each defense, not just tonight's players.
         everyone = set((await db.scalars(select(Player.id).where(Player.sport == "nba"))).all())
         team_of, latest_team, dvp = await _nba_context(db, await _history(db, sport, everyone, now, season), season)
+    elif sport == "nhl":
+        everyone = set((await db.scalars(select(Player.id).where(Player.sport == "nhl"))).all())
+        team_of, latest_team, dvp = await _nhl_context(db, await _history(db, sport, everyone, now, season), season)
     engine_stats, engine_artifact = {}, None
     if sport == "nfl":
         from src.services.engine_research import latest as engine_latest
@@ -277,7 +315,8 @@ async def build(db, sport: str, *, now: datetime | None = None) -> dict:
             opp = (g.away_team_id if t == g.home_team_id else g.home_team_id) if t in (g.home_team_id, g.away_team_id) else None
             past.append((kickoff, value, code(opp) if opp else None))
         hits = hit_rates(past, c["line"], season_start, code(opponent) if opponent else None)
-        rank = dvp.get((opponent, player.position, stat)) if opponent else None
+        position_group = DVP_GROUPS.get(sport, {}).get(player.position, player.position)
+        rank = dvp.get((opponent, position_group, stat)) if opponent else None
         engine = None
         projected = engine_stats.get((str(player.id), str(game.id)), {}).get(stat)
         if sport == "nba":
@@ -304,7 +343,7 @@ async def build(db, sport: str, *, now: datetime | None = None) -> dict:
                "matchup": f"{away or '?'} @ {home or '?'}", "player_id": str(player.id), "player": player.full_name,
                "position": player.position, "team": code(team) if team else None, "opponent": code(opponent) if opponent else None,
                "stat": stat, **c, "hit": hits, "engine": engine,
-               "dvp": {"rank": rank[0], "teams": rank[1]} if rank else None,
+               "dvp": {"rank": rank[0], "teams": rank[1], "group": position_group} if rank else None,
                "offers": sorted(offers, key=lambda o: (o["line"], o["book"])),
                "last_seen": max(o["observed_at"] for o in offers)}
         row["score"] = round(score(row), 4)

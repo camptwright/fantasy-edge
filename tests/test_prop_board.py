@@ -85,3 +85,30 @@ def test_unders_grade_and_pushes_are_not_counted():
     picks = [{"result": "push", "price": -110, "ev": 0.02}, {"result": "loss", "price": -110, "ev": 0.02}]
     s = prop_board.summary(picks)
     assert s["graded"] == 1 and s["units"] == -1
+
+
+def test_nhl_defense_ranks_group_forwards_and_use_each_players_team_that_night():
+    from types import SimpleNamespace as G
+    home, away, other = "HOME", "AWAY", "OTHER"
+    g1 = G(id="g1", home_team_id=home, away_team_id=away, season=2026)
+    g2 = G(id="g2", home_team_id=other, away_team_id=home, season=2026)
+    kick = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    # Two forwards (a C and an L) shoot against AWAY in g1; the L is traded to OTHER and shoots against HOME in g2.
+    history = {"c": [(kick, g1, "shots_on_goal", 3.0)],
+               "l": [(kick + timedelta(days=2), g2, "shots_on_goal", 5.0), (kick, g1, "shots_on_goal", 2.0)]}
+    team_of = {("c", "g1"): home, ("l", "g1"): home, ("l", "g2"): other}
+    positions = {"c": "F", "l": "F"}
+    ranks = prop_board.allowed_by_position(history, team_of, positions, ("F", "D", "G"), 2026)
+    # Forwards combine per game: AWAY allowed 3 + 2 = 5 in g1; HOME allowed 5 in g2.
+    assert set(ranks) == {(away, "F", "shots_on_goal"), (home, "F", "shots_on_goal")}
+    assert prop_board.latest_teams(history, team_of) == {"c": home, "l": other}
+    assert prop_board.DVP_GROUPS["nhl"]["L"] == "F" and "nhl" in prop_board.SPORTS
+
+
+def test_nhl_box_score_sides_count_only_players_with_ice_time():
+    from src.services.nhl_context import sides
+    box = {"playerByGameStats": {
+        "homeTeam": {"forwards": [{"playerId": 1, "toi": "15:02"}, {"playerId": 2, "toi": "00:00"}],
+                     "defense": [{"playerId": 3, "toi": "21:40"}], "goalies": [{"playerId": 4, "toi": "60:00"}]},
+        "awayTeam": {"forwards": [{"playerId": 5, "toi": "12:11"}], "defense": [], "goalies": [{"playerId": 6}]}}}
+    assert sides(box) == {"1": "home", "3": "home", "4": "home", "5": "away"}

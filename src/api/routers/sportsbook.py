@@ -888,7 +888,7 @@ class ParlayBuildRequest(BaseModel):
 
 
 class ParlayGenerateRequest(BaseModel):
-    sport: Literal['nfl', 'ncaaf'] = 'nfl'
+    sport: Literal['nfl', 'ncaaf', 'nba', 'nhl'] = 'nfl'
     prompt: str = Field(default='', max_length=500)
     # Explicit controls override what the request text implies; None means "not set".
     legs: int | None = Field(default=None, ge=2, le=6)

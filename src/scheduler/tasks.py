@@ -192,7 +192,7 @@ def sync_pinnacle() -> dict[str, int]:
 
 @celery_app.task(name="fantasy.sync_pinnacle_props")
 def sync_pinnacle_props() -> dict:
-    """Free Pinnacle NBA player props (src/ingest/pinnacle_props.py)."""
+    """Free Pinnacle NBA and NHL player props (src/ingest/pinnacle_props.py)."""
     async def run() -> dict:
         from src.ingest.pinnacle_props import STATS, poll_props
         async with get_worker_db() as db:

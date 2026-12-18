@@ -1,0 +1,124 @@
+# MLB model plan and men's college basketball feasibility (2026-12-17)
+
+Both follow the same rule as everything else here: research first, frozen
+pregame forecasts, graded against the market, and promoted only by the
+owner after `promotion_review` says the evidence is there.
+
+## MLB player-prop model
+
+### What exists (checked live 2026-12-17)
+
+| Data | Coverage |
+| --- | --- |
+| Schedule and scores (MLB Stats API) | 2025 and 2026, regular season + postseason |
+| Box scores | 2025-2026: 107k batter games (hits, TB, HR, R, RBI, BB, K, PA, SB...), 43k pitcher games (K, outs, ER, H, BB, GS) |
+| Player props | Only from 2026-09-04 (when MLB ingestion started): ~290 games, mostly hits / total bases / pitcher K (SGO Bovada + ESPN BET, Underdog one weekend, DK/BetMGM/Caesars parlay feeds) |
+| Game lines | Pinnacle + Bovada, 2026-09-04 to the World Series (~290 games) |
+| Roster status, venue, weather | Yes (mlb_availability, event_weather) |
+| Probable pitchers, confirmed lineups, handedness | **Not captured** |
+| MLB on the prop board | No; no MLB model exists |
+
+So the box-score history is deep enough to build and backtest a model, but
+the prop-market history is only two months - enough to sanity-check, not to
+qualify anything. Qualification has to be prospective from Opening Day.
+
+### Model
+
+1. **Batters (hits, total bases, HR, runs, RBI, walks, strikeouts).**
+   Expected plate appearances from lineup slot x per-PA outcome rates
+   (single/double/triple/HR/BB/K), each rate shrunk toward the league by
+   empirical Bayes, adjusted for the opposing starter (handedness, K and
+   contact rates), the bullpen share of PAs, park (factors computed from our
+   own box scores) and weather. Simulate PAs to get the full distribution,
+   so P(over) at any line comes out directly.
+2. **Starting pitchers (strikeouts, outs, hits/ER allowed).** Expected
+   batters faced from the pitcher's recent outs/leash, x K% against the
+   opposing lineup's K% by handedness.
+3. **Game model.** Deprioritised: Elo already exists and MLB moneylines are
+   hard to beat. Revisit only if the prop engine shows edge.
+
+### Phases
+
+| When | Work |
+| --- | --- |
+| Dec-Jan | Backfill 2021-2024 box scores from MLB Stats API (same ingester). Add handedness (people endpoint) and park factors. |
+| Jan | Build batter + pitcher engines; walk-forward backtest on 2025-26 box scores (log loss / calibration vs naive season-average baselines). |
+| Feb (spring training) | Capture probable pitchers and posted lineups (schedule `hydrate=probablePitcher,lineups`). Verify Pinnacle MLB player props (as done for NHL 2026-12-17) and add them. |
+| Opening Day | MLB on the prop board (market consensus + engine as research). Freeze each game's forecasts after lineups post and before first pitch, like the NBA freeze. Register in `promotion_review` against the no-vig market. |
+| ~6 weeks in | First promotion-review verdict (target: >= 1,500 graded player props across >= 150 games). |
+
+### Risks
+
+- Lineups post 2-4 hours before first pitch; forecasts made earlier must
+  carry lineup uncertainty or wait.
+- Openers, bullpen games and doubleheaders break "starter" assumptions.
+- Pre-Opening-Day market data is too thin to tell us whether the engine
+  beats books; don't read anything into the Sept-Oct sample.
+
+## Men's college basketball (NCAAB) - feasibility
+
+**Verdict: feasible before Selection Sunday (mid-March 2027).** Free data
+covers what a bracket model needs, and the code path is the existing ESPN
+one (`espn_sports`), not a new provider.
+
+### Data (checked live 2026-12-17)
+
+- **ESPN scoreboard** (`basketball/mens-college-basketball`, `groups=50` =
+  Division I): every game with scores, ~150 games on a February Saturday.
+  NCAA tournament games carry `tournamentId` 22, seeds in
+  `curatedRank.current`, and region/round in the game note - verified for
+  2010, 2019, 2021, 2024 and 2026 (2020 tournament cancelled).
+- **ESPN summary**: full team and player box scores (FG/3P/FT, rebounds,
+  turnovers... enough to estimate possessions) plus `pickcenter` closing
+  spread/total - present in 2015 (numberFire/TeamRankings) and 2026
+  (DraftKings).
+- **Pinnacle** (guest API, league 493 "NCAA"): current game lines and the
+  "2027 Men's NCAA Tournament Winner" futures market - the benchmark for
+  title odds.
+- **The Odds API** `basketball_ncaab`: a documented sport key, not yet tried
+  on our key; it would share the existing quota.
+- Optional cross-check: Kaggle's March Machine Learning Mania dataset
+  (results since 1985, seeds) - needs the owner's Kaggle login to download.
+
+### Build
+
+1. **Ingestion (~1 week).** `ncaab` sport code (fits `sport` varchar(8));
+   ESPN base URL + `groups=50`; `config/team_aliases/ncaab.yaml` generated
+   from ESPN's live teams endpoint (~360 teams; keys quoted per constraint
+   #24); team box scores via the existing ESPN result path; a polite
+   historical backfill (~150 scoreboard dates and ~5,500 summaries per
+   season; 10 seasons is roughly a day of fetching at a gentle rate).
+2. **Team ratings (~1-2 weeks).** Opponent- and venue-adjusted offensive and
+   defensive efficiency (points per possession, ridge regression - the
+   public KenPom/Torvik method) plus tempo; win probability from the
+   rating gap, calibrated on past neutral-site games.
+3. **Bracket simulator.** 50k tournament simulations -> each team's odds
+   of reaching each round. Compared against seed-only baselines, closing
+   spreads, and Pinnacle's title futures.
+4. **Bracket-challenge optimiser.** Bracket pools reward being right *and*
+   different. After Selection Sunday, combine round-by-round odds with
+   public pick rates (ESPN publishes "who picked whom") and pool size to
+   choose picks that maximise the chance of winning the pool, not just
+   expected points. Small pools: near-chalk. Large pools: contrarian
+   champion/Final Four picks with real but under-picked odds.
+
+### Evidence and limits
+
+- Backtest on every tournament 2010-2025 (~950 games): log loss and bracket
+  points vs seed-chalk and vs closing spreads, with each season's ratings
+  frozen at Selection Sunday (no lookahead).
+- Live from mid-January: grade regular-season game forecasts against
+  Pinnacle closing lines in the same research/promotion pipeline.
+- ~67 tournament games a year means the tournament alone can't prove an
+  edge in one season. The realistic aim is "better than chalk and
+  pool-size-aware", not a guaranteed bracket win.
+- Player props for NCAAB: skip - markets are thin and limited.
+
+### Timeline to Selection Sunday
+
+| Weeks from now | Milestone |
+| --- | --- |
+| 1 | Ingestion live for the current season + historical backfill running |
+| 3 | Ratings + backtest on 2010-2025 tournaments |
+| 4 (mid-Jan) | Live game forecasts graded vs Pinnacle; title odds vs futures |
+| ~12 (Selection Sunday) | Bracket simulation + pool optimiser on the real field |

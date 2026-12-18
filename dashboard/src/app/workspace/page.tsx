@@ -141,7 +141,7 @@ export default async function WorkspacePage({ searchParams }: { searchParams: Pr
           </SnapshotWindow>
         </div>}
       </> : <>
-        <div className="mt-6">{view === "props" ? <WorkspaceProps sport={query.sport === "ncaaf" || query.sport === "nba" ? query.sport : "nfl"} /> : view === "markets" ? <WorkspaceMarkets /> : view === "research" ? <WorkspaceResearch /> : <WorkspaceSettings />}</div>
+        <div className="mt-6">{view === "props" ? <WorkspaceProps sport={query.sport === "ncaaf" || query.sport === "nba" || query.sport === "nhl" ? query.sport : "nfl"} /> : view === "markets" ? <WorkspaceMarkets /> : view === "research" ? <WorkspaceResearch /> : <WorkspaceSettings />}</div>
         <SnapshotRetry everyMs={view === "research" ? 300000 : 60000} />
         {!!panels[view].length && <><h2 className="mt-8 text-lg font-semibold">Full tools</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">{panels[view].map(([path, title, detail]) => <Tool key={path} href={path.startsWith("/fantasy") ? fantasyHref(path, league) : path} title={title} detail={detail} />)}</div></>}

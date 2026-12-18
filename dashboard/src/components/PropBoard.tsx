@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { american, bestSide, bookLabel, filterRows, percent, rate, sideRate, signedPct, sortRows, statLabel, type PropBoard as Board, type PropRow, type SortKey } from "@/lib/props";
+import { american, bestSide, bookLabel, filterRows, dvpGroupLabel, percent, rate, sideRate, signedPct, sortRows, statLabel, type PropBoard as Board, type PropRow, type SortKey } from "@/lib/props";
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" });
 const evClass = (v: number | null) => v == null ? "text-slate-500" : v >= 0.02 ? "text-emerald-300" : v >= 0 ? "text-emerald-200/80" : "text-slate-400";
@@ -30,7 +30,7 @@ function Detail({ row }: { row: PropRow }) {
       <p className="mb-1 font-semibold text-slate-300">Trend</p>
       <p className="text-slate-400">Last 5: <span className="tabular-nums text-slate-200">{row.hit.last5.join(" · ") || "—"}</span>{row.hit.average_l10 != null && <> · L10 avg <span className="tabular-nums text-slate-200">{row.hit.average_l10}</span></>}</p>
       <p className="mt-1 text-slate-400">Over hit rate: L5 {rate(row.hit.l5)} · L10 {rate(row.hit.l10)} · season {rate(row.hit.season)}{row.opponent ? ` · vs ${row.opponent} ${rate(row.hit.vs_opponent)}` : ""}</p>
-      {row.dvp && <p className="mt-1 text-slate-400">{row.opponent} rank {row.dvp.rank} of {row.dvp.teams} allowing {statLabel(row.stat).toLowerCase()} to {row.position}s (1 = most).</p>}
+      {row.dvp && <p className="mt-1 text-slate-400">{row.opponent} rank {row.dvp.rank} of {row.dvp.teams} allowing {statLabel(row.stat).toLowerCase()} to {dvpGroupLabel(row)} (1 = most).</p>}
       {row.engine && <p className="mt-1 text-slate-400">Engine projection {row.engine.projection}{row.engine.minutes != null ? ` in ${row.engine.minutes} min` : ""} · {percent(row.engine.over_probability)} over <span className="text-sky-300">(research)</span></p>}
       {row.engine?.availability && <div className="mt-2 space-y-1 text-slate-400">
         <p className={row.engine.hold_for_availability ? "text-amber-200" : ""}>Official availability: {row.engine.availability.status.replaceAll("_", " ")}{row.engine.hold_for_availability ? " · hold for availability" : ""}.</p>

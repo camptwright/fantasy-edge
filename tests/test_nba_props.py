@@ -28,6 +28,17 @@ def test_pinnacle_specials_become_two_way_props():
                      "kickoff": datetime(2026, 10, 21, 23, 30, tzinfo=timezone.utc), "line": 3.5, "over": -122, "under": -108}]
 
 
+
+def test_pinnacle_nhl_specials_map_to_box_score_stats():
+    parent = {"participants": [{"alignment": "home", "name": "Utah Mammoth"}, {"alignment": "away", "name": "Carolina Hurricanes"}],
+              "startTime": "2026-12-19T02:00:00Z"}
+    matchups = [{"id": 1, "parent": parent, "special": {"category": "Player Props", "description": "Logan Stankoven Total Shots On Goal"},
+                 "participants": [{"id": 11, "name": "Over"}, {"id": 12, "name": "Under"}]}]
+    markets = [{"matchupId": 1, "type": "total", "period": 0,
+                "prices": [{"participantId": 11, "points": 2.5, "price": -105}, {"participantId": 12, "points": 2.5, "price": -125}]}]
+    rows = parse(matchups, markets, "nhl")
+    assert [(r["name"], r["stat"], r["line"]) for r in rows] == [("Logan Stankoven", "shots_on_goal", 2.5)]
+
 def test_espn_summary_gives_starters_total_and_home_spread():
     box = {"boxscore": {"teams": [{"homeAway": "home", "team": {"abbreviation": "SA"}}, {"homeAway": "away", "team": {"abbreviation": "OKC"}}],
                         "players": [{"team": {"id": "24"}, "statistics": [{"athletes": [
