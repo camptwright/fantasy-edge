@@ -9,6 +9,7 @@ Game being created.
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import func, select
 
 from src.ingest.espn import _upsert_event
@@ -21,6 +22,7 @@ async def test_espn_converges_onto_an_nflverse_seeded_game(db):
     # Seed via the nflverse path only - real 2025 season data, same fixture
     # used to pin the Eastern->UTC kickoff fix (test_ingest_nflverse.py):
     # 2025_01_DAL_PHI, DAL @ PHI, kickoff 2025-09-05T00:20:00Z.
+    pytest.importorskip("nflreadpy", reason="needs the offline extra (pip install 'fantasy-edge[offline]')")
     await ingest_games(db, seasons=[2025])
 
     seeded = await db.scalar(

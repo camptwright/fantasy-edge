@@ -8,6 +8,14 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import time
+
+# File metadata younger than this cannot prove a file unchanged: filesystem
+# clocks are coarse (a few ms in containers), so an edit inside the same tick
+# that keeps the size leaves (mtime, size, inode) identical. Such "racily
+# clean" entries get a full content audit instead of the cached one - git's
+# answer to the same problem.
+RACY_NS = 2_000_000_000
 
 
 @lru_cache(maxsize=8)
@@ -28,7 +36,9 @@ def release_identity(root):
     try:
         stat=path.stat()
         if path.is_symlink():return None
-        sealed=_release(str(path),(stat.st_mtime_ns,stat.st_size,stat.st_ino))
+        now=time.time_ns()
+        racy=now-stat.st_mtime_ns<RACY_NS
+        sealed=(_release.__wrapped__ if racy else _release)(str(path),(stat.st_mtime_ns,stat.st_size,stat.st_ino))
         if sealed is None:return None
         identity,files=sealed
         # Cheap file/directory metadata guards also catch accidental hot edits.
@@ -49,7 +59,9 @@ def release_identity(root):
             if target.is_symlink():return None
             item=target.stat()
             stamps.append((name,item.st_mtime_ns,item.st_size,item.st_ino))
-        return identity if _verified(str(root),identity,tuple(stamps)) else None
+        racy=racy or any(now-mtime<RACY_NS for _,mtime,_,_ in stamps)
+        verify=_verified.__wrapped__ if racy else _verified
+        return identity if verify(str(root),identity,tuple(stamps)) else None
     except OSError:
         return None
 

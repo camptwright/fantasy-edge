@@ -21,11 +21,15 @@ from __future__ import annotations
 
 import os
 
-import pytest
-import pytest_asyncio
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
+# The API refuses every request when FANTASY_API_TOKEN is unset (src/api/auth.py),
+# so API tests need some token; this dummy is only used when none is configured.
+os.environ.setdefault("FANTASY_API_TOKEN", "test-only-token")
+
+import pytest  # noqa: E402
+import pytest_asyncio  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
+from sqlalchemy.pool import NullPool  # noqa: E402
 
 TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
