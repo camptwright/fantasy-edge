@@ -183,8 +183,8 @@ forced; the best P(win) is chosen.
 The same API gives regions, seeds and the Final Four pairing (regions 1/2
 and 3/4 meet), so nothing is entered by hand. Run it after the First Four:
 before then ESPN holds "TBD" slots and the script refuses. Usage is
-`docker compose exec -T evaluation python scripts/ncaab_pool.py
---pool-size 25`. Dry run: `--season 2026 --as-of 2026-03-17`.
+`docker compose exec -T -e PYTHONPATH=/app evaluation python
+scripts/ncaab_pool.py --pool-size 25`. Dry run: `--season 2026 --as-of 2026-03-17`.
 
 Backtest, 2010-2026 (`research_ncaab_model.py`, section `pools`): ratings
 are frozen before the First Four, graded on the real result against 4,000

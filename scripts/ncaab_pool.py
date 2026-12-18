@@ -9,9 +9,9 @@ Run it after the First Four - before then ESPN's bracket holds "TBD" slots
 and the script says so.
 
 Usage (on the server):
-    docker compose exec -T evaluation python scripts/ncaab_pool.py --pool-size 25
+    docker compose exec -T -e PYTHONPATH=/app evaluation python scripts/ncaab_pool.py --pool-size 25
     # dry run on a past tournament, ratings frozen the day before it:
-    docker compose exec -T evaluation python scripts/ncaab_pool.py --season 2026 --as-of 2026-03-17 --pool-size 25
+    docker compose exec -T -e PYTHONPATH=/app evaluation python scripts/ncaab_pool.py --season 2026 --as-of 2026-03-17 --pool-size 25
 """
 
 from __future__ import annotations
