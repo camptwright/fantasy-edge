@@ -250,7 +250,7 @@ def _latest_file(directory: Path):
 
 async def build(db) -> dict:
     from src.api.routers.nfl_predictor import nfl_governance
-    from src.services import td_scorer_lab
+    from src.services import ncaab_forecasts, td_scorer_lab
     from src.services.outcome_prospective import archive_root as outcome_root
     from src.services.roster_stat_prospective import latest as nfl_players
     from src.services.college_prospective import latest as college_players
@@ -267,6 +267,7 @@ async def build(db) -> dict:
         ("college_player_lab", lambda: _now(own_baseline("College player stat lab (usage blend)", "college_player_lab",
                                                          (college_players() or {}).get("metrics") or []))),
         ("nba_prop_model", lambda: _now(nba_props(_latest_file(raw / "nba-prop-forecasts-v2" / "reports")))),
+        ("ncaab_game_model", lambda: ncaab_forecasts.review(db)),
     ]
     for ident, step in steps:
         try:

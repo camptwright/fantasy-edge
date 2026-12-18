@@ -110,6 +110,9 @@ celery_app.conf.update(
         "sync-pinnacle-props": {"task": "fantasy.sync_pinnacle_props", "schedule": 600.0},
         "sync-nba-players": {"task": "fantasy.sync_nba_players", "schedule": 21600.0},
         "sync-ncaab-box": {"task": "fantasy.sync_ncaab_box", "schedule": 1800.0},
+        # Every 2h so each day's games are frozen before the first tip (noon ET) from ratings
+        # that include every earlier day; a game's first forecast is the one graded.
+        "ncaab-forecasts": {"task": "fantasy.ncaab_forecasts", "schedule": 7200.0},
         # PrizePicks scraping is prohibited by this repository's policy.
         # Health check, not a data source - runs less often than any
         # individual poller since it only needs to catch a source going

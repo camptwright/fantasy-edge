@@ -141,3 +141,37 @@ board, freshness checks or Odds API spend):
 - Pinnacle/Bovada NCAAB lines are not ingested yet: their team names
   ("Cal Irvine", "Charlotte U") need a name map first. Needed later for
   the title-futures benchmark.
+
+## NCAAB model status (2026-12-18)
+
+Research only (artifact `ncaab-eff-v1`); nothing is served.
+
+- **Ratings** (`src/services/ncaab_ratings.py`): opponent- and venue-adjusted
+  offensive/defensive efficiency per 100 possessions plus tempo, weighted
+  ridge regressions (the public KenPom/Torvik method), primed with last
+  season's final ratings times a carryover. Possessions from team box
+  scores; missing box scores are imputed from the tempo fit.
+  `P(win) = Phi(margin / sigma)`.
+- **Bracket** (`src/services/ncaab_bracket.py`): exact round-by-round
+  advancement odds (the closed form of infinite simulations), the bracket
+  with the highest expected ESPN score, and grading against results.
+- **Backtest** (`scripts/research_ncaab_model.py`): hyper-parameters tuned on
+  2011-2017 regular seasons (weekly walk-forward refits), graded on
+  2018-2026 regular seasons and on every tournament 2010-2026, ratings frozen
+  the day before the First Four. Baselines: seed-only logistic (fitted
+  leave-one-season-out), the serving Elo, and the closing spread (ESPN
+  pickcenter; none exists for 2024-2025).
+- **Live** (`src/services/ncaab_forecasts.py`, task `fantasy.ncaab_forecasts`
+  every 2 h): each day's games get one frozen home-win probability from
+  ratings fitted on every earlier day; the promotion review grades them
+  against the closing spread, clustered by game day (verdict after 30 days).
+  The current table is written to `raw/ncaab-ratings/latest.json`.
+
+Open items for March:
+
+- Final Four region pairings for the 2027 bracket are not in ESPN's
+  scoreboard until the semifinals are scheduled: enter them by hand on
+  Selection Sunday (the backtest reads them from the played semifinals).
+- Pool optimiser: needs public pick rates (ESPN "Who Picked Whom", published
+  after Selection Sunday) and Monte Carlo over the tournament, scoring our
+  bracket against simulated opponents' brackets for a given pool size.

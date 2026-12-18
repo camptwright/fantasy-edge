@@ -225,6 +225,18 @@ def sync_ncaab_box() -> dict:
     return asyncio.run(run())
 
 
+@celery_app.task(name="fantasy.ncaab_forecasts", soft_time_limit=300, time_limit=360)
+def ncaab_forecasts() -> dict:
+    """Research-only college basketball: refit efficiency ratings and freeze today's pregame
+    forecasts (src/services/ncaab_forecasts.py). Graded by the promotion review; never served."""
+    async def run() -> dict:
+        from src.services.ncaab_forecasts import capture
+        async with get_worker_db() as db:
+            return await capture(db)
+
+    return asyncio.run(run())
+
+
 @celery_app.task(name="fantasy.sync_bovada")
 def sync_bovada() -> dict[str, int]:
     async def run() -> dict[str, int]:
