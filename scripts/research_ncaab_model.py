@@ -14,7 +14,12 @@ tournament backtest (research sport ``ncaab``; nothing here is served).
    - bracket level: the bracket with the highest expected ESPN score under
      each model, graded against what happened (10/20/40/80/160/320), plus
      the Brier score of every team's round-by-round advancement odds.
-4. Current-season ratings as of today.
+4. Bracket pools (``ncaab_pool``): in every tournament, the entry with the
+   best P(finish first) against N public opponents vs the max-expected-points
+   entry, graded on what actually happened. Opponents follow ESPN Tournament
+   Challenge pick rates where ESPN still serves them (2023-2026) and a
+   seed + rating stand-in fitted to those seasons before that.
+5. Current-season ratings as of today.
 
 Usage (on the server):
     docker compose exec -T -w /app -e PYTHONPATH=/app evaluation \
@@ -39,9 +44,9 @@ from sqlalchemy import text
 import src.models.identity  # noqa: F401  (register every table)
 import src.models.ratings  # noqa: F401
 from src.db.client import get_worker_db
-from src.services import elo, ncaab_bracket as nb
+from src.services import elo, ncaab_bracket as nb, ncaab_pool
 from src.services.promotion_review import cluster_ci
-from src.services.ncaab_forecasts import EASTERN, load_seasons, season_end
+from src.services.ncaab_forecasts import EASTERN, PARAMS, load_seasons, season_end
 from src.services.ncaab_ratings import GameRow, Params, Ratings, fit
 from src.utils.odds_math import normal_cdf
 
@@ -51,6 +56,8 @@ TOURNAMENTS = [s for s in range(2010, 2027) if s != 2020]
 TOURNEY = re.compile(r"men.s basketball championship", re.I)
 REGION = re.compile(r"-\s*(\w+)\s+region", re.I)
 FINAL_FOUR = re.compile(r"final four", re.I)
+POOL_SIZES = (10, 50, 250)
+PUBLIC_SEASONS = (2023, 2024, 2025, 2026)  # ESPN still serves Tournament Challenge pick rates for these
 GRID = {
     "prior_games": (2.0, 4.0, 8.0),
     "carryover": (0.4, 0.6, 0.8, 1.0),
@@ -75,8 +82,10 @@ async def load() -> tuple[dict[int, list[GameRow]], dict[tuple[str, str], int], 
               and l.line_type = 'closing' and l.line is not null
             order by l.game_id, l.observed_at desc
         """))).all()
-        names = dict((await db.execute(text("select id::text, name from teams where sport = 'ncaab'"))).all())
-    return seasons, ranks, {gid: float(line) for gid, line in lines}, names
+        teams = (await db.execute(text("select id::text, name, espn_id from teams where sport = 'ncaab'"))).all()
+    names = {tid: name for tid, name, _ in teams}
+    espn = {str(eid): tid for tid, _, eid in teams if eid}
+    return seasons, ranks, {gid: float(line) for gid, line in lines}, names, espn
 
 
 def is_tourney(g: GameRow) -> bool:
@@ -236,11 +245,11 @@ def tournament_backtest(seasons, ranks, lines, params, elo_snaps, market_sigma):
     pm = priors(seasons, params)
     out = {"seasons": {}, "games": defaultdict(list), "advancement": defaultdict(lambda: defaultdict(list)),
            "market_overlap": defaultdict(list), "tourney_margins": [],
-           "market_diff": defaultdict(list)}
+           "market_diff": defaultdict(list), "brackets": brackets, "ratings": {}}
     for s, (bracket, results, games) in brackets.items():
         rows = seasons[s]
         cut = cutoff(rows)
-        ratings = fit(rows, cut, params, pm.get(s))
+        ratings = out["ratings"][s] = fit(rows, cut, params, pm.get(s))
         beta = seed_beta([t for ss, ts in seed_games.items() if ss != s for t in ts])
         snap = elo_snaps.get(s, {})
         wins = defaultdict(lambda: [0, 0])
@@ -298,12 +307,96 @@ def tournament_backtest(seasons, ranks, lines, params, elo_snaps, market_sigma):
     return out
 
 
+# -------------------------------------------------------------------- pools
+
+def resolve_first_four(bracket: nb.Bracket, results: list[tuple[str, str]]) -> nb.Bracket:
+    """The bracket ESPN entries are made on: First Four slots hold the team that won them."""
+    beat = {frozenset((w, lost)): w for w, lost in results}
+    slots = tuple((beat[frozenset(s)],) if len(s) == 2 and frozenset(s) in beat else s for s in bracket.slots)
+    return nb.Bracket(slots, bracket.seeds, bracket.regions)
+
+
+async def public_picks(espn: dict[str, str]) -> dict[int, dict[str, list[float]]]:
+    out = {}
+    for s in PUBLIC_SEASONS:
+        try:
+            ch = ncaab_pool.parse_challenge(await ncaab_pool.fetch_challenge(s))
+        except (LookupError, ValueError) as exc:
+            print(f"public picks {s}: skipped ({exc})", flush=True)
+            continue
+        missing = [ch.names[c] for c in ch.rates if c not in espn]
+        if missing:
+            print(f"public picks {s}: teams not in the database {missing}", flush=True)
+        out[s] = {espn[c]: r for c, r in ch.rates.items() if c in espn}
+    return out
+
+
+def standin_rates(bracket: nb.Bracket, ratings: Ratings, a: float, b: float) -> dict[str, list[float]]:
+    """Public pick rates from seeds and rating: picks follow logistic(a * seed gap + b * net gap / 10)."""
+    def p(x, y):
+        z = a * (bracket.seeds[y] - bracket.seeds[x]) + b * (ratings.team(x).net - ratings.team(y).net) / 10
+        return 1 / (1 + math.exp(-z))
+    return {t: v[1:] for t, v in nb.advancement(bracket, p).items()}
+
+
+def fit_standin(cases: list[tuple[nb.Bracket, Ratings, dict[str, list[float]]]]) -> tuple[float, float, float]:
+    """(a, b, rmse) matching real pick rates in every round of the seasons given."""
+    from scipy.optimize import minimize
+
+    def loss(x):
+        err = [(sr.get(t, [0.0] * 6)[r] - real.get(t, [0.0] * 6)[r]) ** 2
+               for br, ra, real in cases for sr in [standin_rates(br, ra, *x)] for t in br.teams() for r in range(6)]
+        return float(np.mean(err))
+    res = minimize(loss, x0=[0.2, 0.5], method="Nelder-Mead", options={"xatol": 1e-3, "fatol": 1e-7})
+    return float(res.x[0]), float(res.x[1]), math.sqrt(res.fun)
+
+
+def pool_backtest(tb, real: dict[int, dict[str, list[float]]], names: dict[str, str]):
+    cases = {}
+    for s, (bracket, results, _) in tb["brackets"].items():
+        cases[s] = (resolve_first_four(bracket, results), tb["ratings"][s], results)
+    a, b, rmse = fit_standin([(cases[s][0], cases[s][1], real[s]) for s in real if s in cases])
+    print(f"public stand-in: seed {a:.3f} net {b:.3f} rmse {rmse:.4f}", flush=True)
+    per_season, gains = {}, {n: defaultdict(list) for n in POOL_SIZES}
+    for s, (bracket, ratings, results) in sorted(cases.items()):
+        public = real.get(s) or standin_rates(bracket, ratings, a, b)
+        pool = ncaab_pool.Pool(bracket, ratings.win_prob, public, sims=10000, opponents=4000, seed=s, names=names)
+        actual = pool.actual_slots(nb.actual_winners(bracket, results))
+        row = {"public": "espn" if s in real else "stand-in",
+               "champion": pool.labels[actual[62]] if actual[62] >= 0 else None,
+               "public_top_champion": pool.labels[int(np.argmax(pool.q[:, 5]))]}
+        for n in POOL_SIZES:
+            best, chalk, _ = pool.optimise(n)
+            got = {name: pool.realised_share(e.picks, actual, n) for name, e in (("optimised", best), ("max_points", chalk))}
+            row[n] = {"optimised": {"label": best.label, "champion": pool.labels[best.picks[62]],
+                                    "expected_win": round(best.win_prob, 4), "realised_win": round(got["optimised"], 4),
+                                    "expected_points": round(best.expected_points)},
+                      "max_points": {"champion": pool.labels[chalk.picks[62]], "expected_win": round(chalk.win_prob, 4),
+                                     "realised_win": round(got["max_points"], 4), "expected_points": round(chalk.expected_points)},
+                      "fair_share": round(1 / (n + 1), 4)}
+            gains[n][s].append(got["optimised"] - got["max_points"])
+        per_season[s] = row
+        print(f"pool {s}: " + " ".join(f"N={n} opt {row[n]['optimised']['realised_win']:.3f} "
+                                        f"max {row[n]['max_points']['realised_win']:.3f}" for n in POOL_SIZES), flush=True)
+    summary_ = {}
+    for n in POOL_SIZES:
+        def mean(key, sub, which=None):
+            seasons_ = [s for s in per_season if which is None or (per_season[s]["public"] == "espn") == which]
+            return round(float(np.mean([per_season[s][n][key][sub] for s in seasons_])), 4) if seasons_ else None
+        summary_[n] = {"fair_share": round(1 / (n + 1), 4),
+                       **{f"{k}_{sub}": mean(k, sub) for k in ("optimised", "max_points") for sub in ("expected_win", "realised_win")},
+                       "espn_seasons_realised": {k: mean(k, "realised_win", True) for k in ("optimised", "max_points")},
+                       "optimised_minus_max_points_ci": cluster_ci({k: np.array(v) for k, v in gains[n].items()})}
+    return {"standin": {"seed": round(a, 3), "net": round(b, 3), "rmse": round(rmse, 4)},
+            "summary": summary_, "seasons": per_season}
+
+
 # --------------------------------------------------------------------- main
 
 async def main(out_path: str | None, quick: bool) -> None:
-    seasons, ranks, lines, names = await load()
+    seasons, ranks, lines, names, espn = await load()
     print(f"loaded {sum(map(len, seasons.values()))} games, {len(lines)} closing lines", flush=True)
-    params, grid = tune(seasons, {k: v[:1] for k, v in GRID.items()} if quick else GRID)
+    params, grid = (PARAMS, []) if quick else tune(seasons)
     print(f"chosen {params}", flush=True)
 
     pm = priors(seasons, params)
@@ -351,6 +444,7 @@ async def main(out_path: str | None, quick: bool) -> None:
     # Diagnostic only: is the model over- or under-confident in March relative to the season-fitted sigma?
     tourney_sigma = round(fit_sigma(tb["tourney_margins"]), 2)
     totals = {name: sum(s[name]["points"] for s in tb["seasons"].values()) for name in ("model", "seed", "elo")}
+    pools = pool_backtest(tb, await public_picks(espn), names)
 
     today = datetime.now(timezone.utc).astimezone(EASTERN).date()
     live = fit(seasons[current], today + timedelta(days=1), params, pm.get(current))
@@ -366,11 +460,13 @@ async def main(out_path: str | None, quick: bool) -> None:
         "params": params.__dict__, "grid": grid, "regular_season_test": reg,
         "tournament_games": games, "tournament_games_with_line": overlap,
         "advancement_brier": adv, "bracket_points_total": totals, "tournament_sigma": tourney_sigma, "tournaments": seasons_named,
+        "pools": pools,
         "current": {"season": current, "as_of": str(today), "home_edge": round(live.home_edge, 2),
                     "mean_eff": round(live.mean_eff, 1), "mean_tempo": round(live.mean_tempo, 1), "top25": top},
     }
     print(json.dumps({k: report[k] for k in ("tournament_games", "tournament_games_with_line",
                                               "advancement_brier", "bracket_points_total", "tournament_sigma")}, indent=1), flush=True)
+    print(json.dumps({"standin": pools["standin"], "summary": pools["summary"]}, indent=1), flush=True)
     print(json.dumps(report["current"], indent=1), flush=True)
     if out_path:
         with open(out_path, "w") as fh:
@@ -380,6 +476,6 @@ async def main(out_path: str | None, quick: bool) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
-    ap.add_argument("--quick", action="store_true", help="one hyper-parameter setting instead of the grid")
+    ap.add_argument("--quick", action="store_true", help="skip tuning; use the serving PARAMS")
     args = ap.parse_args()
     asyncio.run(main(args.out, args.quick))

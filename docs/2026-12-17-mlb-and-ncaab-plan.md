@@ -167,11 +167,47 @@ Research only (artifact `ncaab-eff-v1`); nothing is served.
   against the closing spread, clustered by game day (verdict after 30 days).
   The current table is written to `raw/ncaab-ratings/latest.json`.
 
-Open items for March:
+### Pool optimiser (2026-12-18)
 
-- Final Four region pairings for the 2027 bracket are not in ESPN's
-  scoreboard until the semifinals are scheduled: enter them by hand on
-  Selection Sunday (the backtest reads them from the played semifinals).
-- Pool optimiser: needs public pick rates (ESPN "Who Picked Whom", published
-  after Selection Sunday) and Monte Carlo over the tournament, scoring our
-  bracket against simulated opponents' brackets for a given pool size.
+`src/services/ncaab_pool.py`, `scripts/ncaab_pool.py`. The target is P(finish
+first) among N other entries, not expected points. The tournament is
+simulated from the model (20k runs). Opponents are sampled from ESPN
+Tournament Challenge pick rates per team per round, which the gambit API
+serves for 2023-2026 (`tournament-challenge-bracket-{season}`, millions of
+brackets) and which go live on Selection Sunday. Given a simulated
+tournament, first-place share against N i.i.d. opponents is exact from
+their score distribution, ties split. Candidates are max-expected-points
+brackets under p * (p / public)^lambda, with each plausible champion
+forced; the best P(win) is chosen.
+
+The same API gives regions, seeds and the Final Four pairing (regions 1/2
+and 3/4 meet), so nothing is entered by hand. Run it after the First Four:
+before then ESPN holds "TBD" slots and the script refuses. Usage is
+`docker compose exec -T evaluation python scripts/ncaab_pool.py
+--pool-size 25`. Dry run: `--season 2026 --as-of 2026-03-17`.
+
+Backtest, 2010-2026 (`research_ncaab_model.py`, section `pools`): ratings
+are frozen before the First Four, graded on the real result against 4,000
+sampled opponents. Opponents follow real ESPN rates for 2023-2026. Before
+that they follow a stand-in fitted to those seasons, logistic(0.119 * seed
+gap + 0.603 * net gap / 10), round-rate RMSE 0.041; the public mostly
+follows team quality.
+
+| Pool (others) | Fair share | Max points, realised | Optimised, realised | Model's own estimate (optimised) |
+| --- | --- | --- | --- | --- |
+| 10 | 9.1% | 20.9% | 20.4% | 25.4% |
+| 50 | 2.0% | 2.4% | 4.6% | 7.5% |
+| 250 | 0.4% | 0.0% | 0.0% | 2.5% |
+
+- **10-entry pools:** the model's brackets won about twice the fair
+  share over 16 tournaments. The optimiser mostly picks the same bracket as
+  max-points.
+- **Real ESPN opponents (2023-26):** both are below fair (6.8% / 7.5%).
+  UConn won twice while the model picked Houston, and 4 seasons is noise.
+- **50-entry pools:** the optimised gain is one season, Michigan 2026, which
+  was a 51% share. The season-clustered CI is [-0.022, +0.093], so the gain
+  is unproven.
+- **250-entry pools:** nothing won; the tournament lottery dominates.
+- **The model's own P(win) is optimistic**, increasingly so with pool size.
+  It assumes it knows more than the public, and in March it is only level
+  with the closing line. Read it as a ranking of brackets, not a forecast.

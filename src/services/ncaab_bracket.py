@@ -93,8 +93,10 @@ def advancement(bracket: Bracket, p: WinProb) -> dict[str, list[float]]:
 
 
 def best_bracket(bracket: Bracket, probs: dict[str, list[float]],
-                 points: tuple[int, ...] = ESPN_POINTS) -> tuple[dict[tuple[int, int], str], float]:
-    """Picks {(round, node): team} maximising expected points, and that expectation."""
+                 points: tuple[int, ...] = ESPN_POINTS,
+                 champion: str | None = None) -> tuple[dict[tuple[int, int], str], float]:
+    """Picks {(round, node): team} maximising expected points, and that expectation;
+    with `champion`, the best bracket that has that team winning it all."""
     # value[(r, k)][team] = best expected points inside node (r, k) given `team` wins it
     value: dict[tuple[int, int], dict[str, float]] = {
         (0, k): {t: 0.0 for t in slot} for k, slot in enumerate(bracket.slots)
@@ -117,7 +119,7 @@ def best_bracket(bracket: Bracket, probs: dict[str, list[float]],
             assign(r - 1, child, team if team in node else max(node, key=node.__getitem__))
 
     root = value[(6, 0)]
-    champion = max(root, key=root.__getitem__)
+    champion = champion or max(root, key=root.__getitem__)
     assign(6, 0, champion)
     return picks, root[champion]
 

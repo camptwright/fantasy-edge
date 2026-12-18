@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import itertools
+import math
 from datetime import date, timedelta
 
+import numpy as np
 import pytest
 
-from src.services import ncaab_bracket as nb
+from src.services import ncaab_bracket as nb, ncaab_pool
 from src.services.ncaab_ratings import GameRow, Params, Ratings, TeamRating, fit, possessions
 
 # (off, def, tempo); off and def each average 100, tempo averages MEAN_T
@@ -142,6 +144,100 @@ def test_actual_winners_infers_missing_games_and_scores():
     assert actual[(1, 1)] == "W8"  # W8 reached round 2, so it won its first-round node
     pts, correct = nb.score({(1, 0): "W1", (1, 1): "W9", (2, 0): "W1"}, actual)
     assert (pts, correct) == (30, [1, 1, 0, 0, 0, 0])
+
+
+def test_best_bracket_can_force_a_champion():
+    b = field()
+    probs = nb.advancement(b, lambda a, x: 0.5 + 0.03 * (b.seeds[x] - b.seeds[a]))
+    picks, _ = nb.best_bracket(b, probs, champion="Y3")
+    assert picks[(6, 0)] == "Y3"
+    assert picks[(5, 1)] == "Y3" and picks[(1, 21)] == "Y3"  # Y3 is picked through every round
+    assert len({k for k in picks}) == 63
+
+
+# --------------------------------------------------------------------- pool
+
+def seed_prob(b, slope=0.2):
+    return lambda a, x: 1 / (1 + math.exp(-slope * (b.seeds[x] - b.seeds[a])))
+
+
+def test_first_place_share_handles_ties():
+    assert ncaab_pool.first_place_share(np.array(0.5), np.array(0.0), 3) == pytest.approx(0.125)
+    assert ncaab_pool.first_place_share(np.array(0.0), np.array(1.0), 4) == pytest.approx(0.2)  # five-way tie
+    # 1 opponent: win when below (0.3), half the time when tied (0.2)
+    assert ncaab_pool.first_place_share(np.array(0.3), np.array(0.2), 1) == pytest.approx(0.4)
+
+
+def test_public_strengths_reproduce_pick_rates():
+    b = field()
+    q = np.array([v[1:] for v in nb.advancement(b, seed_prob(b, 0.35)).values()])
+    w = ncaab_pool.public_strengths(q)
+    assert np.abs(ncaab_pool.pick_marginals(w) - q).max() < 1e-4
+
+
+def test_pool_public_entry_wins_its_fair_share_and_optimiser_beats_it():
+    b = field(first_four=True)
+    public = {t: v[1:] for t, v in nb.advancement(b, seed_prob(b, 0.3)).items()}
+    # The crowd is the model: a public entry should win 1 / (n + 1).
+    same = ncaab_pool.Pool(b, seed_prob(b, 0.3), public, sims=3000, opponents=3000, seed=1)
+    rng = np.random.default_rng(2)
+    fresh = ncaab_pool._play(300, lambda a, x, r: same.w[a, r - 1] / (same.w[a, r - 1] + same.w[x, r - 1]), rng)
+    assert np.mean([same.win_prob(f, 10) for f in fresh]) == pytest.approx(1 / 11, abs=0.01)
+    # The model knows the favourites are weaker than the crowd thinks. Chalk then shares its picks with
+    # the crowd and wins less than a fair share; the optimised entry goes against the crowd and wins more.
+    pool = ncaab_pool.Pool(b, seed_prob(b, 0.1), public, sims=3000, opponents=3000, seed=1)
+    best, chalk, entries = pool.optimise(50)
+    assert chalk.label == "max expected points"
+    assert best.win_prob > 1 / 51 > chalk.win_prob
+    assert best.expected_points < chalk.expected_points
+    assert entries[0] is best and len(entries) > 3
+    assert pool.labels[1] == "W16/W16b"
+
+
+def test_pool_realised_share_of_a_perfect_bracket_is_one():
+    b = field()
+    pool = ncaab_pool.Pool(b, seed_prob(b), {t: v[1:] for t, v in nb.advancement(b, seed_prob(b)).items()},
+                           sims=500, opponents=500, seed=3)
+    actual = pool.outcomes[0]
+    assert pool.realised_share(actual, actual, 100) == pytest.approx(1.0, abs=1e-3)
+    results = []  # the same tournament as (winner, loser) pairs, through actual_slots
+    teams = [s[0] for s in b.slots]
+    for n, r in enumerate(ncaab_pool.NODE_ROUND.tolist()):
+        k = n - ncaab_pool.OFFSETS[r - 1]
+        w = int(actual[n])
+        lo, hi = k * 2**r, (k + 1) * 2**r
+        mid = (lo + hi) // 2
+        other = actual[ncaab_pool.OFFSETS[r - 2] + 2 * k + (1 if w < mid else 0)] if r > 1 else (w ^ 1)
+        results.append((teams[w], teams[int(other)]))
+    assert (pool.actual_slots(nb.actual_winners(b, results)) == actual).all()
+
+
+def challenge_payloads(tbd: bool = False) -> list[dict]:
+    def outcome(cid, region, seed, pct):
+        maps = [] if cid is None else [{"type": "COMPETITOR_ID", "value": cid}]
+        return {"name": f"T{cid}", "regionId": region, "regionSeed": seed, "mappings": maps,
+                "choiceCounters": [{"scoringFormatId": 5, "percentage": pct}]}
+    props = []
+    for region in (1, 2, 3, 4):
+        for i in range(0, 16, 2):
+            s1, s2 = nb.REGION_SEED_ORDER[i], nb.REGION_SEED_ORDER[i + 1]
+            c1, c2 = f"{region}{s1:02d}", f"{region}{s2:02d}"
+            if tbd and region == 4 and s2 == 16:
+                c2 = None
+            props.append({"scoringPeriodId": 1, "possibleOutcomes": [outcome(c1, region, s1, 0.9), outcome(c2, region, s2, 0.1)]})
+    final = {"scoringPeriodId": 6, "possibleOutcomes": [outcome("101", 1, 1, 0.6), outcome("201", 2, 1, 0.4)]}
+    pages = [{"settings": {"regionNames": {"1": "SOUTH", "2": "WEST", "3": "EAST", "4": "MIDWEST"}}, "propositions": props}]
+    return pages + [{"propositions": []} for _ in range(4)] + [{"propositions": [final]}]
+
+
+def test_parse_challenge_reads_regions_seeds_and_rates():
+    ch = ncaab_pool.parse_challenge(challenge_payloads())
+    assert [r for r, _ in ch.regions] == ["South", "West", "East", "Midwest"]
+    assert ch.regions[0][1]["101"] == 1 and ch.regions[3][1]["416"] == 16
+    assert ch.rates["101"][0] == pytest.approx(0.9) and ch.rates["101"][5] == pytest.approx(0.6)
+    assert nb.build(ch.regions).slots[0] == ("101",)
+    with pytest.raises(ValueError, match="First Four"):
+        ncaab_pool.parse_challenge(challenge_payloads(tbd=True))
 
 
 # ------------------------------------------------------- live forecasts (DB)
