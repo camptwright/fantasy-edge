@@ -112,7 +112,7 @@ class Settings(BaseSettings):
     # plausible-looking id is exactly the kind of unverified fact this
     # codebase's CLAUDE.md constraints warn against.
     pinnacle_league_ids: dict[str, int] = {
-        "nfl": 889, "ncaaf": 880, "nba": 487, "mlb": 246, "nhl": 1456,
+        "nfl": 889, "ncaaf": 880, "nba": 487, "mlb": 246, "nhl": 1456, "ncaab": 493,
     }
 
     # www.bovada.lv's public coupon JSON - offshore book, no state
@@ -123,6 +123,7 @@ class Settings(BaseSettings):
     bovada_sport_paths: dict[str, str] = {
         "nfl": "football/nfl", "ncaaf": "football/college-football",
         "nba": "basketball/nba", "mlb": "baseball/mlb", "nhl": "hockey/nhl",
+        "ncaab": "basketball/college-basketball",
     }
 
     prizepicks_base_url: str = "https://partner-api.prizepicks.com/projections"

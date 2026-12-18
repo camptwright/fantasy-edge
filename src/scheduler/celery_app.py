@@ -86,6 +86,7 @@ celery_app.conf.update(
         "archive-mlb-availability": {"task": "fantasy.archive_mlb_availability", "schedule": 1800.0},
         "archive-football-availability": {"task": "fantasy.archive_football_availability", "schedule": 1800.0},
         "sync-espn-scoreboard": {"task": "fantasy.sync_espn", "schedule": 300.0},
+        "sync-espn-horizon": {"task": "fantasy.sync_espn_horizon", "schedule": 21600.0},
         # MLB's and NHL's own primary schedule/score sources
         # (config/settings.py's espn_sports excludes both from
         # sync-espn-scoreboard above) - same 5-minute cadence, no key/

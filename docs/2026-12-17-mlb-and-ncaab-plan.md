@@ -167,6 +167,22 @@ Research only (artifact `ncaab-eff-v1`); nothing is served.
   against the closing spread, clustered by game day (verdict after 30 days).
   The current table is written to `raw/ncaab-ratings/latest.json`.
 
+### Tried and rejected: blowout damping (2026-12-18)
+
+`Params.blowout_cap` / `blowout_slope` damp per-100 margins beyond a cap
+(`research_ncaab_model.py --blowout`). The best setting (cap 30, slope 0.5)
+gave train log loss 0.5296 vs 0.5297 and the same TEST numbers vs the market
+(0.551 vs 0.542), so `ncaab-eff-v1` keeps no damping.
+
+### Book lines (2026-12-18)
+
+Pinnacle (league 493) and Bovada (`basketball/college-basketball`) NCAAB
+lines are now polled (live line type). College names are matched to ESPN
+games by schedule (`src/ingest/college_names.py`), which also fixed NCAAF:
+before, Pinnacle had written 202 NCAAF rows in 4,751 polls and Bovada none.
+A dry run on 2026-12-18 matched 31/31 Pinnacle and 30/30 Bovada NCAAB games
+and every NCAAF game in the schedule window.
+
 ### Pool optimiser (2026-12-18)
 
 `src/services/ncaab_pool.py`, `scripts/ncaab_pool.py`. The target is P(finish

@@ -22,6 +22,7 @@ flag solves there.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import Any
 
@@ -29,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import get_settings
 from src.data.scrapers.base import BaseScraper, ScraperError
+from src.ingest.college_names import COLLEGE_SPORTS, CollegeMatcher, oriented
 from src.ingest.games import find_game_by_teams
 from src.ingest.identity import resolve_team
 from src.ingest.lines import record_team_line
@@ -96,17 +98,44 @@ async def poll_team_markets(db: AsyncSession, sport: str = "nfl") -> int:
             raise RuntimeError(str(exc)) from None
 
         events = payload[0].get("events", []) if payload else []
+        college = (await CollegeMatcher.load(db, sport, [k for e in events if (k := _kickoff(e))])
+                   if sport in COLLEGE_SPORTS else None)
         for event in events:
-            game = await _match_event(db, event, sport)
+            swapped = False
+            if college is not None:
+                names = _names(event)
+                found = college.match(*names, _kickoff(event)) if names else None
+                if found is None:
+                    continue
+                game, swapped = found
+            else:
+                game = await _match_event(db, event, sport)
             if game is None:
                 continue
-            for row in _rows_for(event):
+            for row in oriented(_rows_for(event), swapped):
                 if await record_team_line(
                     db, game_id=game.id, source=SOURCE, line_type="live", **row
                 ):
                     run.rows_written += 1
+        if college is not None and college.unmatched:
+            run.detail = json.dumps({"unmatched_games": sorted(college.unmatched)[:40]})
         await db.commit()
         return run.rows_written
+
+
+def _names(event: dict[str, Any]) -> tuple[str, str] | None:
+    competitors = event.get("competitors") or []
+    home = next((c for c in competitors if c.get("home") is True), None)
+    away = next((c for c in competitors if c.get("home") is False), None)
+    if home is None or away is None or not home.get("name") or not away.get("name"):
+        return None
+    return home["name"], away["name"]
+
+
+def _kickoff(event: dict[str, Any]) -> datetime | None:
+    # Bovada's startTime is epoch milliseconds, not ISO8601.
+    start_time = event.get("startTime")
+    return datetime.fromtimestamp(start_time / 1000, tz=timezone.utc) if start_time is not None else None
 
 
 async def _match_event(db: AsyncSession, event: dict[str, Any], sport: str):

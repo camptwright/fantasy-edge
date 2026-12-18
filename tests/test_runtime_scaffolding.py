@@ -23,6 +23,7 @@ def test_celery_schedule_covers_every_ingestion_source():
         "fantasy.sync_nba_players",
         "fantasy.sync_ncaab_box",
         "fantasy.ncaab_forecasts",
+        "fantasy.sync_espn_horizon",
         "fantasy.register_nfl_lab",
         "fantasy.refresh_nfl_stats",
         "fantasy.refresh_snap_counts",

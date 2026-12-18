@@ -78,6 +78,25 @@ def sync_espn() -> dict:
     return asyncio.run(run())
 
 
+# Bowls and the playoff are set weeks ahead, past sync_espn's 7-day window;
+# without the fixture in `games` no book line for it can be matched.
+ESPN_HORIZON_DAYS = {"ncaaf": 35}
+
+
+@celery_app.task(name="fantasy.sync_espn_horizon")
+def sync_espn_horizon() -> dict:
+    async def run() -> dict:
+        written = {}
+        for sport, days in ESPN_HORIZON_DAYS.items():
+            if sport not in get_settings().espn_sports:
+                continue
+            async with get_worker_db() as db:
+                written[sport] = await sync_scoreboard(db, sport=sport, days_ahead=days)
+        return written
+
+    return asyncio.run(run())
+
+
 @celery_app.task(name="fantasy.sync_mlb")
 def sync_mlb() -> int:
     async def run() -> int:
@@ -171,23 +190,32 @@ def sync_espn_fantasy() -> dict[str, dict[str, int | str]]:
         raise
 
 
+def _poll_books(poll, book: str) -> dict[str, int]:
+    """Poll one book for every served and research sport, each in its own session,
+    so one sport's failure (e.g. an off-season 403) no longer skips the sports after it.
+    record_run already persisted each failure to ingestion_runs; one alert per tick."""
+    async def run() -> tuple[dict[str, int], dict[str, str]]:
+        settings = get_settings()
+        written, failures = {}, {}
+        for sport in (*settings.supported_sports, *settings.research_sports):
+            try:
+                async with get_worker_db() as db:
+                    written[sport] = await poll(db, sport=sport)
+            except Exception as exc:
+                failures[sport] = f"{type(exc).__name__}: {exc}"
+        return written, failures
+
+    written, failures = asyncio.run(run())
+    if failures:
+        detail = "; ".join(f"{sport}: {msg}" for sport, msg in failures.items())
+        asyncio.run(notify(f"{book} sync failed: {detail}", title=f"Fantasy Edge: {book}"))
+        raise RuntimeError(detail)
+    return written
+
+
 @celery_app.task(name="fantasy.sync_pinnacle")
 def sync_pinnacle() -> dict[str, int]:
-    async def run() -> dict[str, int]:
-        written = {}
-        async with get_worker_db() as db:
-            for sport in get_settings().supported_sports:
-                written[sport] = await poll_pinnacle_markets(db, sport=sport)
-        return written
-
-    try:
-        return asyncio.run(run())
-    except Exception as exc:
-        # record_run already persisted this failure to ingestion_runs (see
-        # its own docstring for why alerting doesn't live there); this is
-        # the one alert this specific run actually needed sent.
-        asyncio.run(notify(f"Pinnacle sync failed: {exc}", title="Fantasy Edge: Pinnacle"))
-        raise
+    return _poll_books(poll_pinnacle_markets, "Pinnacle")
 
 
 @celery_app.task(name="fantasy.sync_pinnacle_props")
@@ -239,18 +267,7 @@ def ncaab_forecasts() -> dict:
 
 @celery_app.task(name="fantasy.sync_bovada")
 def sync_bovada() -> dict[str, int]:
-    async def run() -> dict[str, int]:
-        written = {}
-        async with get_worker_db() as db:
-            for sport in get_settings().supported_sports:
-                written[sport] = await poll_bovada_markets(db, sport=sport)
-        return written
-
-    try:
-        return asyncio.run(run())
-    except Exception as exc:
-        asyncio.run(notify(f"Bovada sync failed: {exc}", title="Fantasy Edge: Bovada"))
-        raise
+    return _poll_books(poll_bovada_markets, "Bovada")
 
 
 @celery_app.task(name="fantasy.sync_prizepicks")

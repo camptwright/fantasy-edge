@@ -25,6 +25,7 @@ in this schema.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import Any
 
@@ -32,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.settings import get_settings
 from src.data.scrapers.base import BaseScraper, ScraperError
+from src.ingest.college_names import COLLEGE_SPORTS, CollegeMatcher, oriented
 from src.ingest.games import find_game_by_teams
 from src.ingest.identity import resolve_team
 from src.ingest.lines import record_team_line
@@ -75,6 +77,9 @@ async def poll_team_markets(db: AsyncSession, sport: str = "nfl") -> int:
             raise RuntimeError(str(exc)) from None
 
         fixtures = _index_game_matchups(matchups)
+        college = (await CollegeMatcher.load(db, sport, [k for _, _, k in fixtures.values() if k])
+                   if sport in COLLEGE_SPORTS else None)
+        college_games: dict[int, tuple | None] = {}
 
         for market in markets:
             if (
@@ -87,21 +92,32 @@ async def poll_team_markets(db: AsyncSession, sport: str = "nfl") -> int:
             if fixture is None:
                 continue
             home_name, away_name, kickoff = fixture
-            try:
-                home = await resolve_team(db, home_name, sport=sport)
-                away = await resolve_team(db, away_name, sport=sport)
-            except LookupError:
-                continue
-            game = await find_game_by_teams(
-                db, home_team_id=home.id, away_team_id=away.id, kickoff=kickoff
-            )
+            swapped = False
+            if college is not None:
+                mid = market.get("matchupId")
+                if mid not in college_games:
+                    college_games[mid] = college.match(home_name, away_name, kickoff)
+                if college_games[mid] is None:
+                    continue
+                game, swapped = college_games[mid]
+            else:
+                try:
+                    home = await resolve_team(db, home_name, sport=sport)
+                    away = await resolve_team(db, away_name, sport=sport)
+                except LookupError:
+                    continue
+                game = await find_game_by_teams(
+                    db, home_team_id=home.id, away_team_id=away.id, kickoff=kickoff
+                )
             if game is None:
                 continue
-            for row in _rows_for(market):
+            for row in oriented(_rows_for(market), swapped):
                 if await record_team_line(
                     db, game_id=game.id, source=SOURCE, line_type="live", **row
                 ):
                     run.rows_written += 1
+        if college is not None and college.unmatched:
+            run.detail = json.dumps({"unmatched_games": sorted(college.unmatched)[:40]})
         await db.commit()
         return run.rows_written
 
