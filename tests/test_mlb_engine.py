@@ -71,3 +71,66 @@ def test_compact_keeps_slots_starter_and_counts():
     assert c["home"]["starter"] == "20" and c["home"]["pitchers"]["20"]["so"] == 7 and c["home"]["pitchers"]["21"]["seq"] == 1
     assert list(c["home"]["batters"]) == ["10"]  # no plate appearance, no row
     assert c["home"]["batters"]["10"]["order"] == 100 and c["home"]["batters"]["10"]["hr"] == 1
+
+
+def _varied_game(day: str, pk: int, pa: int, hits: int) -> dict:
+    """Both sides' nine batters take `pa` PA with `hits` singles each; the starter faces 27."""
+    def side(team: int) -> dict:
+        batters = {f"{team}-{i}": {"order": 100 * i, "pa": pa, "ab": pa, "h": hits, "d": 0, "t": 0, "hr": 0, "bb": 0,
+                                   "ibb": 0, "hbp": 0, "so": 1, "sf": 0, "sh": 0} for i in range(1, 10)}
+        pitchers = {f"{team}-sp": {"seq": 0, "bf": 27, "outs": 18, "so": 6, "bb": 0, "hbp": 0, "h": 7, "hr": 0,
+                                   "er": 2, "pitches": 95}}
+        return {"team": team, "runs": hits, "starter": f"{team}-sp", "batters": batters, "pitchers": pitchers}
+    return {"pk": pk, "date": day, "time": day + "T23:00:00Z", "season": 2025, "type": "R", "venue": 1,
+            "home": side(1), "away": side(2)}
+
+
+def test_tilt_hits_the_target_mean():
+    w = np.array([0.2, 0.3, 0.3, 0.2])
+    x = np.array([30.0, 36.0, 40.0, 46.0])
+    v = me.tilt(w, x, 40.0)
+    assert (v * x).sum() == pytest.approx(40.0, abs=1e-6) and v.sum() == pytest.approx(1.0)
+
+
+def test_environment_mixture_keeps_the_mean_and_widens_the_spread():
+    """Quiet games (3 PA, 0 hits) and busy ones (5 PA, 2 hits): hitless games come with fewer PAs."""
+    state = me.State()
+    for i in range(600):
+        quiet = i % 2 == 0
+        state.add(_varied_game("2025-06-01", i, 3 if quiet else 5, 0 if quiet else 2))
+    flat = me.State(me.Params(environment=False))
+    flat.__dict__.update({k: v for k, v in state.__dict__.items() if k != "params"})
+    mixed = me.forecast_batter(state, "1-1", 1, True, None, 1, 2025)
+    plain = me.forecast_batter(flat, "1-1", 1, True, None, 1, 2025)
+    k = np.arange(17)
+    assert (mixed.hits * k).sum() == pytest.approx((plain.hits * k).sum(), rel=0.02)
+    assert mixed.hits[0] > plain.hits[0] + 0.05  # independence understates hitless games
+    assert mixed.hits[0] == pytest.approx(0.5, abs=0.06)  # half the games were hitless
+
+
+def test_workload_uses_the_same_stretch_of_last_season_early_on():
+    state = me.State()
+    state.season_starts[2024] = [15] * 300 + [25] * 4000
+    assert state.workload(2025) == pytest.approx(15)
+    state.season_starts[2025] = [17] * 150
+    assert state.workload(2025) == pytest.approx(16)
+    state.season_starts[2025] += [23] * 600
+    assert state.workload(2025) == pytest.approx(23)
+
+
+def test_starts_are_rescaled_to_todays_workload_and_openers_start_short():
+    state = me.State()
+    state.season_starts[2025] = [22] * 500
+    state.starts["ace"] = [(26, 22.0)] * 12  # 26 BF when the league averaged 22
+    state.season_starts[2025] = [18] * 500  # now everyone is on a pitch limit
+    assert state.starter_bf("ace", 2025) == pytest.approx((12 * 26 * 18 / 22 + 6 * 18) / 18)
+    state.apps["opener"].extend([False] * 9 + [True])
+    assert state.starter_bf("opener", 2025) < 10
+
+
+def test_past_seasons_are_rescaled_to_this_seasons_league():
+    state = me.State()
+    state.league[2024] = np.array([2500, 900, 1400, 450, 40, 300, 4410.0])  # 25% strikeouts
+    state.league[2025] = np.array([2000, 900, 1400, 450, 40, 300, 4910.0])  # 20%
+    state.bat[("b", 2024)] = np.array([150, 50, 80, 30, 2, 20, 268.0])
+    assert state._weighted(state.bat, "b", 2025, 7)[me.SO] == pytest.approx(0.6 * 150 * 0.8)

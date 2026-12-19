@@ -1,37 +1,48 @@
-"""MLB batter and starting-pitcher prop engine, v0 (research; nothing served).
+"""MLB batter and starting-pitcher prop engine, v1 (research; nothing served).
 
 Per plate appearance, seven outcomes: strikeout, walk (incl. HBP), single,
 double, triple, home run, other out.
 
 - **Rates.** A batter's rates (per PA) and a pitcher's allowed rates (per
   batter faced) come from this season's and earlier seasons' games, older
-  seasons down-weighted by ``season_decay``; each outcome is shrunk toward
-  the league rate by its own prior strength (``BAT_PRIOR`` / ``PITCH_PRIOR``
-  x ``prior_scale``): strikeout rates stabilise in ~60 PA, singles take
-  hundreds. Pitchers' hits allowed are split into singles/doubles/triples by
-  the league mix (box scores carry no split, and pitchers barely control it).
+  seasons down-weighted by ``season_decay`` and rescaled to this season's
+  league environment (v0 carried them raw and ran ~3% high on strikeouts
+  as league K rates fell); each outcome is shrunk toward the league rate by
+  its own prior strength (``BAT_PRIOR`` / ``PITCH_PRIOR`` x ``prior_scale``).
+  Pitchers' hits allowed are split into singles/doubles/triples by the
+  league mix (box scores carry no split, and pitchers barely control it).
 - **Matchup.** Odds-ratio combination: q_o ~ batter_o x pitcher_o / league_o
   x park_o, normalised over the seven outcomes. Park factors are each
   venue's outcome rates over the league's, shrunk by ``PARK_PRIOR`` PA.
 - **Starter vs bullpen.** The batter in lineup slot s takes the team's PAs
   s, s+9, ...; PA i is against the opposing starter with P(starter's batters
-  faced >= i), from a normal around the starter's shrunk mean batters faced.
-  Bullpen PAs use all relievers' allowed rates (x park); starters shrink
-  toward all starters' rates, not the league's (v0 used the league for both
-  and ran ~1.5 points high on hits and 0.17 high on starter strikeouts).
-- **Distributions.** Plate appearances per game come from the empirical
-  distribution for the lineup slot (home/away); each stat's distribution is
-  an exact convolution over PAs, so P(over) at any line reads off directly.
-  Starter strikeouts: P(K = k) over batters faced, each faced batter's K
-  chance from the opposing lineup in order.
+  faced >= i). Bullpen PAs use all relievers' allowed rates; starters shrink
+  toward all starters' rates.
+- **Starter workload.** Expected batters faced blends the pitcher's last
+  starts, each rescaled to today's league workload (April pitch limits),
+  with a prior that is the league's current workload, or an opener's for
+  pitchers who mostly relieve. The spread is the empirical distribution of
+  actual/expected batters faced (left-skewed: early exits), not a normal.
+- **Game environment (v1).** v0 drew a batter's PA count independently of
+  his per-PA results, but both rise with the team's offence that day: a
+  starter with 2 PA went hitless 72% of the time vs 61% predicted, with 5
+  PA 22% vs 28%. Batter forecasts now mix over the team's plate
+  appearances in the game (``T_BINS``): each bin has its own PA
+  distribution for the slot and its own outcome-rate multiplier, the bin
+  weights tilt toward more PAs for a lineup expected to reach base more,
+  and multipliers are renormalised so the matchup's mean is kept.
+- **Distributions.** Each stat's distribution is an exact convolution over
+  PAs, so P(over) at any line reads off directly. Starter strikeouts: P(K =
+  k) over batters faced, each faced batter's K chance from the opposing
+  lineup in order.
 
-Not yet in v0: platoon splits (need play-by-play), weather, umpires,
-lineup uncertainty before lineups post.
+Not yet: platoon splits (need play-by-play), weather, umpires, lineup
+uncertainty before lineups post.
 """
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import dataclass
 
 import numpy as np
@@ -44,16 +55,27 @@ HIT = np.array([0, 0, 1, 1, 1, 1, 0])
 BAT_PRIOR = np.array([60, 120, 600, 900, 900, 170])
 PITCH_PRIOR = np.array([70, 170, 1200, 1200, 1200, 600])
 PARK_PRIOR = 4000.0
-START_BF_PRIOR = 6.0  # starts of evidence toward the league's starter batters-faced mean
+START_BF_PRIOR = 6.0  # starts of evidence toward the workload prior
+OWN_STARTS = 12  # a starter's most recent starts used for his workload
+LOCAL_STARTS = 450  # league starts in the "current workload" window (~3 weeks)
+EARLY_STARTS = 300  # below this many starts this season, last season's same stretch fills in
+RESID_MIN = 300  # actual/expected BF ratios needed before the empirical spread replaces the normal
 MAX_PA = 7
+MAX_BF = 45
 RATE_FLOOR = 1e-6
+T_BINS = 8  # team plate appearances in the game: <=31, 32-34, ..., 47-49, >=50
+
+
+def t_bin(team_pa: int) -> int:
+    return int(min(max((team_pa - 29) // 3, 0), T_BINS - 1))
 
 
 @dataclass(frozen=True)
 class Params:
     season_decay: float = 0.6  # weight of last season's counts vs this season's
     prior_scale: float = 1.0
-    bf_sd: float = 4.5  # spread of a starter's batters faced around his expectation
+    bf_sd: float = 4.5  # normal spread of batters faced until enough empirical ratios exist
+    environment: bool = True  # v1: mix batter forecasts over the team's game environment
 
 
 def batter_counts(line: dict) -> np.ndarray:
@@ -75,38 +97,75 @@ class State:
         self.params = params
         self.bat: dict[tuple[str, int], np.ndarray] = defaultdict(lambda: np.zeros(7))
         self.pitch: dict[tuple[str, int], np.ndarray] = defaultdict(lambda: np.zeros(5))
-        self.starts: dict[tuple[str, int], list[int]] = defaultdict(list)
         self.league: dict[int, np.ndarray] = defaultdict(lambda: np.zeros(7))
         self.venue: dict[tuple[int, int], np.ndarray] = defaultdict(lambda: np.zeros(7))
         self.slot_pa: dict[tuple[int, bool], np.ndarray] = defaultdict(lambda: np.zeros(MAX_PA + 1))
-        self.start_bf: dict[int, list[int]] = defaultdict(list)
         self.role: dict[tuple[int, bool], np.ndarray] = defaultdict(lambda: np.zeros(5))  # (season, starter)
+        # starter workload
+        self.starts: dict[str, list[tuple[int, float]]] = defaultdict(list)  # (BF, league workload at the time)
+        self.apps: dict[str, deque] = defaultdict(lambda: deque(maxlen=10))  # recent appearances, True = start
+        self.season_starts: dict[int, list[int]] = defaultdict(list)  # league starters' BF in date order
+        self.opener_bf: deque = deque(maxlen=500)  # BF in starts by pitchers who mostly relieve
+        self.bf_ratio: dict[bool, deque] = {False: deque(maxlen=3000), True: deque(maxlen=3000)}  # key: expected < 15
+        # game environment (team plate appearances)
+        self.team_pa: dict[bool, np.ndarray] = defaultdict(lambda: np.zeros(T_BINS))  # home -> team-games per bin
+        self.t_sum, self.t_n = np.zeros(T_BINS), np.zeros(T_BINS)
+        self.slot_pa_t: dict[tuple[int, int], np.ndarray] = defaultdict(lambda: np.zeros(MAX_PA + 1))
+        self.env = np.zeros((T_BINS, 7))  # outcome counts per bin
 
     # ------------------------------------------------------------ updates
     def add(self, game: dict) -> None:
         season = game["season"]
         for side, home in (("home", True), ("away", False)):
             team = game[side]
+            team_pa = sum(line["pa"] for line in team["batters"].values())
+            tb = t_bin(team_pa)
+            self.team_pa[home][tb] += 1
+            self.t_sum[tb] += team_pa
+            self.t_n[tb] += 1
             for pid, line in team["batters"].items():
                 c = batter_counts(line)
                 self.bat[(pid, season)] += c
                 self.league[season] += c
                 self.venue[(game["venue"], season)] += c
+                self.env[tb] += c
                 order = line.get("order")
                 if order and order % 100 == 0:  # started in this slot
                     self.slot_pa[(order // 100, home)][min(line["pa"], MAX_PA)] += 1
+                    self.slot_pa_t[(order // 100, tb)][min(line["pa"], MAX_PA)] += 1
             for pid, line in team["pitchers"].items():
+                start = line["seq"] == 0
+                if start and line["bf"] > 0:
+                    expected = self.starter_bf(pid, season)
+                    self.bf_ratio[expected < 15].append(line["bf"] / expected)
+                    if self.relief_share(pid) >= 0.5:
+                        self.opener_bf.append(line["bf"])
+                    self.starts[pid].append((line["bf"], self.workload(season)))
+                    self.season_starts[season].append(line["bf"])
                 self.pitch[(pid, season)] += pitcher_counts(line)
-                self.role[(season, line["seq"] == 0)] += pitcher_counts(line)
-                if line["seq"] == 0 and line["bf"] > 0:
-                    self.starts[(pid, season)].append(line["bf"])
-                    self.start_bf[season].append(line["bf"])
+                self.role[(season, start)] += pitcher_counts(line)
+                self.apps[pid].append(start)
 
     # -------------------------------------------------------------- rates
+    def _era(self, season: int, back: int, size: int) -> np.ndarray:
+        """Multiplier taking a past season's counts to this season's league environment."""
+        then = self.league.get(season - back)
+        if then is None or then.sum() == 0:
+            return np.ones(size)
+        now, then = self.league_rate(season), then / then.sum()
+        r = now / np.maximum(then, RATE_FLOOR)
+        if size == 7:
+            return r
+        return np.array([1.0, r[SO], r[BB], now[S1:HR].sum() / max(then[S1:HR].sum(), RATE_FLOOR), r[HR]])
+
     def _weighted(self, table, key: str, season: int, size: int) -> np.ndarray:
         d = self.params.season_decay
-        return table.get((key, season), np.zeros(size)) + d * table.get((key, season - 1), np.zeros(size)) \
-            + d * d * table.get((key, season - 2), np.zeros(size))
+        out = np.array(table.get((key, season), np.zeros(size)), dtype=float)
+        for back in (1, 2):
+            c = table.get((key, season - back))
+            if c is not None:
+                out += d ** back * c * self._era(season, back, size)
+        return out
 
     def league_rate(self, season: int) -> np.ndarray:
         c = self.league.get(season)
@@ -125,7 +184,7 @@ class State:
         """Allowed rates of all starters (or all relievers): relievers strike out more and allow fewer hits."""
         c = self.role.get((season, starter), np.zeros(5))
         if c[0] < 5000:
-            c = c + self.role.get((season - 1, starter), np.zeros(5))
+            c = c + self.role.get((season - 1, starter), np.zeros(5)) * self._era(season, 1, 5)
         if c[0] == 0:
             return league
         mix = league[S1:HR] / league[S1:HR].sum()
@@ -152,18 +211,91 @@ class State:
         n = c.sum()
         return ((c + PARK_PRIOR * league) / (n + PARK_PRIOR)) / np.maximum(league, RATE_FLOOR)
 
-    def starter_bf(self, pid: str, season: int) -> float:
-        lg = self.start_bf.get(season) or self.start_bf.get(season - 1) or [22]
-        mean = float(np.mean(lg[-3000:]))
-        mine = self.starts.get((pid, season), []) + self.starts.get((pid, season - 1), [])[-10:]
-        return (sum(mine) + START_BF_PRIOR * mean) / (len(mine) + START_BF_PRIOR)
+    # ----------------------------------------------------------- workload
+    def workload(self, season: int) -> float:
+        """League mean starter BF now: recent starts, or early on, last season's same stretch fills in."""
+        now = self.season_starts.get(season, [])
+        if len(now) >= EARLY_STARTS:
+            return float(np.mean(now[-LOCAL_STARTS:]))
+        pool = now + self.season_starts.get(season - 1, [])[len(now):EARLY_STARTS]
+        return float(np.mean(pool)) if pool else 22.0
 
+    def relief_share(self, pid: str) -> float:
+        apps = self.apps.get(pid)
+        if not apps or len(apps) < 3:
+            return 0.0
+        return 1.0 - sum(apps) / len(apps)
+
+    def starter_bf(self, pid: str, season: int) -> float:
+        local = self.workload(season)
+        rf = self.relief_share(pid)
+        opener = float(np.mean(self.opener_bf)) if len(self.opener_bf) >= 30 else 9.0
+        prior = (1 - rf) * local + rf * opener
+        mine = self.starts.get(pid, [])[-OWN_STARTS:]
+        own = sum(bf * local / then for bf, then in mine)
+        return (own + START_BF_PRIOR * prior) / (len(mine) + START_BF_PRIOR)
+
+    def bf_dist(self, pid: str, season: int) -> np.ndarray:
+        """P(batters faced = n), n = 0..MAX_BF: expected BF times the empirical actual/expected ratios."""
+        mean = self.starter_bf(pid, season)
+        ratios = self.bf_ratio[mean < 15]
+        if len(ratios) < RESID_MIN:
+            return bf_dist(mean, self.params.bf_sd, MAX_BF)
+        n = np.clip(np.rint(mean * np.asarray(ratios)), 1, MAX_BF).astype(int)
+        h = np.bincount(n, minlength=MAX_BF + 1).astype(float)
+        return h / h.sum()
+
+    # ---------------------------------------------------- plate appearances
     def pa_dist(self, slot: int, home: bool) -> np.ndarray:
         h = self.slot_pa.get((slot, home))
         if h is None or h.sum() < 50:
             h = np.zeros(MAX_PA + 1)
             h[4] = 1.0
         return h / h.sum()
+
+    def pa_dist_t(self, slot: int, b: int, mid: float) -> np.ndarray:
+        h = self.slot_pa_t.get((slot, b))
+        if h is None or h.sum() < 30:
+            h = np.zeros(MAX_PA + 1)
+            h[min(int((mid - slot) // 9) + 1, MAX_PA)] = 1.0
+        return h / h.sum()
+
+    def environments(self, slot: int, home: bool, team_reach: float | None,
+                     league: np.ndarray) -> list[tuple[float, np.ndarray, np.ndarray]]:
+        """[(weight, PA distribution, outcome multiplier)] over team-PA bins for this slot."""
+        counts = self.team_pa.get(home)
+        if not self.params.environment or counts is None or counts.sum() < 500:
+            return [(1.0, self.pa_dist(slot, home), np.ones(7))]
+        w = counts / counts.sum()
+        mids = np.where(self.t_n > 0, self.t_sum / np.maximum(self.t_n, 1), 30.0 + 3 * np.arange(T_BINS))
+        if team_reach is not None:
+            lg_reach = 1 - league[SO] - league[OUT]
+            w = tilt(w, mids, (w * mids).sum() * (1 - lg_reach) / max(1 - team_reach, 0.3))
+        pas = [self.pa_dist_t(slot, b, mids[b]) for b in range(T_BINS)]
+        epa = np.array([(p * np.arange(MAX_PA + 1)).sum() for p in pas])
+        totals = self.env.sum(axis=1)
+        m = (self.env / np.maximum(totals[:, None], 1)) / np.maximum(self.env.sum(axis=0) / self.env.sum(), RATE_FLOOR)
+        m[totals == 0] = 1.0
+        # Keep the matchup's mean: the PA-weighted multiplier averages 1 over this game's bin weights.
+        norm = (w[:, None] * epa[:, None] * m).sum(axis=0) / max((w * epa).sum(), RATE_FLOOR)
+        m = m / np.maximum(norm, RATE_FLOOR)
+        return [(float(w[b]), pas[b], m[b]) for b in range(T_BINS) if w[b] > 1e-4]
+
+
+def tilt(w: np.ndarray, x: np.ndarray, target: float) -> np.ndarray:
+    """Exponentially tilt weights w over values x so their mean is target (clamped to x's range)."""
+    z = (x - x.mean()) / max(float(x.std()), 1e-9)
+    lo, hi = -8.0, 8.0
+    v = w
+    for _ in range(60):
+        th = (lo + hi) / 2
+        v = w * np.exp(th * z)
+        v = v / v.sum()
+        if (v * x).sum() < target:
+            lo = th
+        else:
+            hi = th
+    return v
 
 
 def matchup(b: np.ndarray, p: np.ndarray, league: np.ndarray, park: np.ndarray) -> np.ndarray:
@@ -211,8 +343,9 @@ class BatterForecast:
         return float(dist[int(np.floor(line)) + 1:].sum())
 
 
-def forecast_batter(state: State, pid: str, slot: int, home: bool, opp_starter: str | None,
-                    venue: int | None, season: int) -> BatterForecast:
+def pa_rates(state: State, pid: str, slot: int, opp_starter: str | None, venue: int | None,
+             season: int) -> list[np.ndarray]:
+    """Outcome probabilities for the batter's 1st, 2nd, ... plate appearance (starter, then bullpen)."""
     league = state.league_rate(season)
     park = state.park(venue, season, league)
     b = state.batter_rate(pid, season, league)
@@ -220,19 +353,40 @@ def forecast_batter(state: State, pid: str, slot: int, home: bool, opp_starter: 
     if opp_starter is not None:
         sp = state.pitcher_rate(opp_starter, season, league, state.role_rate(season, True, league))
         vs_sp = matchup(b, sp, league, park)
-        bf = bf_dist(state.starter_bf(opp_starter, season), state.params.bf_sd)
+        bf = state.bf_dist(opp_starter, season)
         survive = 1 - np.cumsum(bf)  # P(BF > n)
     else:
-        vs_sp, survive = vs_pen, np.zeros(46)
+        vs_sp, survive = vs_pen, np.zeros(MAX_BF + 1)
     per_pa = []
     for j in range(MAX_PA):
         i = slot + 9 * j  # the team's PA number
         s = float(survive[i - 1]) if i - 1 < len(survive) else 0.0  # P(BF >= i)
         per_pa.append(s * vs_sp + (1 - s) * vs_pen)
-    pa = state.pa_dist(slot, home)
+    return per_pa
+
+
+def forecast_batter(state: State, pid: str, slot: int, home: bool, opp_starter: str | None,
+                    venue: int | None, season: int, team_reach: float | None = None,
+                    per_pa: list[np.ndarray] | None = None) -> BatterForecast:
+    """``team_reach``: the lineup's expected per-PA on-base rate today (see ``forecast_lineup``)."""
+    per_pa = per_pa or pa_rates(state, pid, slot, opp_starter, venue, season)
     ind = lambda o: (np.arange(7) == o).astype(int)  # noqa: E731
-    return BatterForecast(stat_dist(per_pa, HIT, pa), stat_dist(per_pa, BASES, pa), stat_dist(per_pa, ind(HR), pa),
-                          stat_dist(per_pa, ind(SO), pa), stat_dist(per_pa, ind(BB), pa))
+    stats = (HIT, BASES, ind(HR), ind(SO), ind(BB))
+    out = [np.zeros(17) for _ in stats]
+    for w, pa, m in state.environments(slot, home, team_reach, state.league_rate(season)):
+        adj = [q * m / (q * m).sum() for q in per_pa]
+        for acc, values in zip(out, stats):
+            acc += w * stat_dist(adj, values, pa)
+    return BatterForecast(*(d / d.sum() for d in out))
+
+
+def forecast_lineup(state: State, lineup: list[tuple[int, str]], home: bool, opp_starter: str | None,
+                    venue: int | None, season: int) -> dict[str, BatterForecast]:
+    """Forecasts for a whole batting order [(slot, player id)]; the lineup's strength tilts its PA counts."""
+    rates = {pid: pa_rates(state, pid, slot, opp_starter, venue, season) for slot, pid in lineup}
+    reach = float(np.mean([1 - q[SO] - q[OUT] for r in rates.values() for q in r[:4]])) if rates else None
+    return {pid: forecast_batter(state, pid, slot, home, opp_starter, venue, season, reach, rates[pid])
+            for slot, pid in lineup}
 
 
 def forecast_starter_k(state: State, pid: str, lineup: list[str], venue: int | None, season: int,
@@ -242,7 +396,7 @@ def forecast_starter_k(state: State, pid: str, lineup: list[str], venue: int | N
     park = state.park(venue, season, league)
     p = state.pitcher_rate(pid, season, league, state.role_rate(season, True, league))
     q_k = [matchup(state.batter_rate(b, season, league), p, league, park)[SO] for b in lineup] or [league[SO]]
-    bf = bf_dist(state.starter_bf(pid, season), state.params.bf_sd)
+    bf = state.bf_dist(pid, season)
     out, cur = np.zeros(size), np.zeros(size)
     cur[0] = 1.0
     for n in range(1, len(bf)):

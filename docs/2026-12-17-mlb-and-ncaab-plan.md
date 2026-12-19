@@ -55,7 +55,7 @@ qualify anything. Qualification has to be prospective from Opening Day.
 - Pre-Opening-Day market data is too thin to tell us whether the engine
   beats books; don't read anything into the Sept-Oct sample.
 
-### MLB engine v0 status (2026-12-19)
+### MLB engine status (v0 and v1, 2026-12-19)
 
 **Data.** The Dec-Jan backfill went to a research archive, not production
 tables: `production player_game_stats` has no batting-order slot, starter,
@@ -79,32 +79,55 @@ lineup starter (87,427) and starting pitcher (9,718), state updated a date
 at a time. Log loss, lower is better. "Naive" is the player's own recent
 rate, shrunk to the league.
 
-| Event | Base rate | Model | Naive | League |
-| --- | --- | --- | --- | --- |
-| Hits over 0.5 | 0.609 | 0.6629 | 0.6658 | 0.6691 |
-| Hits over 1.5 | 0.217 | 0.5161 | 0.5193 | 0.5234 |
-| Total bases over 1.5 | 0.353 | 0.6422 | 0.6456 | 0.6494 |
-| HR over 0.5 | 0.116 | 0.3501 | 0.3517 | 0.3591 |
-| Batter K over 0.5 | 0.615 | 0.6411 | 0.6472 | 0.6666 |
-| Starter K over 4.5 | 0.507 | 0.6327 | 0.6476 | - |
-| Starter K over 5.5 | 0.355 | 0.5889 | 0.6022 | - |
-| Starter K, whole distribution (RPS) | - | 1.2606 | 1.2859 | - |
+| Event | Base rate | v0 | v1 | Naive | League |
+| --- | --- | --- | --- | --- | --- |
+| Hits over 0.5 | 0.609 | 0.6629 | 0.6623 | 0.6658 | 0.6691 |
+| Hits over 1.5 | 0.217 | 0.5161 | 0.5159 | 0.5193 | 0.5234 |
+| Total bases over 1.5 | 0.353 | 0.6422 | 0.6419 | 0.6456 | 0.6494 |
+| HR over 0.5 | 0.116 | 0.3501 | 0.3500 | 0.3517 | 0.3591 |
+| Batter K over 0.5 | 0.615 | 0.6411 | 0.6409 | 0.6472 | 0.6666 |
+| Starter K over 4.5 | 0.507 | 0.6327 | 0.6224 | 0.6476 | - |
+| Starter K over 5.5 | 0.355 | 0.5889 | 0.5825 | 0.6022 | - |
+| Starter K, whole distribution (RPS) | - | 1.2606 | 1.2316 | 1.2859 | - |
 
-- **Results:** the model beats both baselines on every event, the
-  starter strikeout lines most clearly. Beating naive is necessary, not
-  sufficient: the bar that matters is the no-vig market, from Opening Day.
-- **Tuning:** a grid on 2024 (season decay 0.4/0.6/0.8, prior scale
+- **Results:** both versions beat both baselines on every event. Beating
+  naive is necessary, not sufficient: the bar that matters is the no-vig
+  market, from Opening Day.
+- **Tuning (v0):** a grid on 2024 (season decay 0.4/0.6/0.8, prior scale
   0.5/1/2) was flat, spanning 0.5618-0.5622. The defaults (0.6, 1.0) won.
-- **Known bias 1: P(hits >= 1) runs ~1.5-2 points high** in every
-  calibration bin, while P(hits >= 2) is calibrated. So it is the shape,
-  not the rate. PAs are modelled independent of the team's offence; in
-  reality more hits mean more PAs, so outcomes are more spread out.
-  Next: simulate the team's innings (a lineup Markov chain) so PA count
-  and hits co-vary.
-- **Known bias 2: starter strikeouts average 4.90 predicted vs 4.74
-  actual.** Not fixed by separate starter/reliever baselines (added; small
-  gain). Check batters faced predicted vs actual, and openers, next.
-- **Not in v0:** platoon splits (needs play-by-play; handedness is stored),
+  v1 was not re-tuned.
+
+**v1 fixes (2026-12-19).** A 2025 diagnostic showed both v0 biases came
+from structure, not rates.
+
+**Bias 1: hits over 0.5 ran ~1.7 points high in every bin.**
+- *Cause:* the predicted means were right (PA 4.03 vs 4.03, hits 0.897
+  vs 0.887). Given the PA count, the model was badly off: hitless with
+  2 PA 0.61 predicted vs 0.72 actual, with 5 PA 0.28 vs 0.22. Team
+  offence that day drives both PA count and hit rate.
+- *Fix:* forecasts mix over the team's PAs in the game (8 bins). Each bin
+  has its own slot PA distribution and outcome multiplier. A stronger
+  lineup tilts the weights toward more PAs, and the matchup's mean is
+  kept.
+- *Calibration now:* 0.529/0.528, 0.580/0.578, 0.613/0.614, 0.641/0.641,
+  0.678/0.686 (predicted/actual by quintile).
+
+**Bias 2: starter strikeouts averaged 4.90 predicted vs 4.74 actual.**
+- *Cause:* batters faced ran 0.3 high, worst in a pitcher's first start
+  of the season (21.5 predicted vs 17.8 actual). K per batter faced ran 3%
+  high because last season's counts carried a higher-strikeout league.
+- *Fix:*
+  - past seasons' counts are rescaled to this season's league;
+  - workload is the league's current workload (early season: last
+    season's same stretch);
+  - a pitcher's own starts are rescaled to that workload, and openers
+    get a short prior;
+  - batters faced follows the empirical actual/expected spread
+    (left-skewed: early exits) instead of a normal.
+- *Now:* batters faced 21.90 vs 21.92, strikeouts 4.77 vs 4.74. RPS
+  improved 2.3%, the biggest gain in either version.
+
+- **Not yet:** platoon splits (needs play-by-play; handedness is stored),
   weather, umpires, lineup uncertainty.
 
 ## Men's college basketball (NCAAB) - feasibility

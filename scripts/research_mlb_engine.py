@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 import numpy as np
 
 from src.services import mlb_dataset
-from src.services.mlb_engine import BatterForecast, Params, State, forecast_batter, forecast_starter_k
+from src.services.mlb_engine import BatterForecast, Params, State, forecast_lineup, forecast_starter_k
 
 SEASONS = (2021, 2022, 2023, 2024, 2025, 2026)
 TUNE = (2024,)
@@ -117,8 +117,9 @@ def run(games: list[dict], params: Params, evaluate: tuple[int, ...], quick: boo
             for g in todays:
                 for side, other in (("home", "away"), ("away", "home")):
                     team, opp = g[side], g[other]
+                    fcs = forecast_lineup(state, lineup(team), side == "home", opp["starter"], g["venue"], season)
                     for slot, pid in lineup(team):
-                        fc = forecast_batter(state, pid, slot, side == "home", opp["starter"], g["venue"], season)
+                        fc = fcs[pid]
                         nv = naive.batter(pid, season)
                         b = team["batters"][pid]
                         for i, (name, (stat, line)) in enumerate(BATTER_EVENTS.items()):
@@ -168,24 +169,24 @@ def calibration(pairs: list[tuple[float, int]], bins: int = 5) -> list[dict]:
     return out
 
 
-def main(out_path: str | None, quick: bool) -> None:
+def main(out_path: str | None, quick: bool, environment: bool = True) -> None:
     games, _ = mlb_dataset.load(SEASONS)
     games = [g for g in games if g.get("type") == "R" and g.get("date")]
     print(f"loaded {len(games)} games", flush=True)
     grid = []
     if quick:
-        params = Params()
+        params = Params(environment=environment)
     else:
         tune_games = [g for g in games if g["season"] <= max(TUNE)]
         for values in itertools.product(*GRID.values()):
-            p = Params(**dict(zip(GRID, values)))
+            p = Params(**dict(zip(GRID, values)), environment=environment)
             res = run(tune_games, p, TUNE, quick=True)
             score = float(np.mean([res[e]["model"] for e in BATTER_EVENTS]))
             grid.append({**dict(zip(GRID, values)), "mean_log_loss": round(score, 5),
                          **{e: res[e]["model"] for e in BATTER_EVENTS}})
             print(f"tune {grid[-1]}", flush=True)
         best = min(grid, key=lambda r: r["mean_log_loss"])
-        params = Params(**{k: best[k] for k in GRID})
+        params = Params(**{k: best[k] for k in GRID}, environment=environment)
     print(f"chosen {params}", flush=True)
     test = run(games, params, TEST)
     report = {"generated": datetime.now(timezone.utc).isoformat(), "params": params.__dict__, "grid": grid,
@@ -200,5 +201,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--out")
     ap.add_argument("--quick", action="store_true", help="skip tuning; default Params")
+    ap.add_argument("--no-env", action="store_true", help="v0 batter PA model (no game-environment mixture)")
     args = ap.parse_args()
-    main(args.out, args.quick)
+    main(args.out, args.quick, not args.no_env)
