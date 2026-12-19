@@ -55,6 +55,58 @@ qualify anything. Qualification has to be prospective from Opening Day.
 - Pre-Opening-Day market data is too thin to tell us whether the engine
   beats books; don't read anything into the Sept-Oct sample.
 
+### MLB engine v0 status (2026-12-19)
+
+**Data.** The Dec-Jan backfill went to a research archive, not production
+tables: `production player_game_stats` has no batting-order slot, starter,
+batters faced, HBP, venue or handedness. `scripts/build_mlb_dataset.py`
+(restartable) wrote one compact record per final regular-season game to
+`<raw_archive_dir>/mlb-research/` (`src/services/mlb_dataset.py`):
+14,577 games for 2021-2026, 0 failures, plus bats/throws for 2,944
+players. Park factors come from these box scores (venue outcome rates
+over league, shrunk by 4,000 PA).
+
+**Engine** (`src/services/mlb_engine.py`, research only, nothing served):
+- seven-outcome per-PA rates for batters and pitchers, shrunk per outcome;
+- odds-ratio matchup with park factors;
+- the opposing starter for the first ~N PAs (from his batters-faced
+  distribution), relievers' rates after that;
+- exact stat distributions over the lineup slot's PA distribution;
+- starter strikeouts against the actual lineup in order.
+
+**Walk-forward backtest** (`scripts/research_mlb_engine.py`): 2025-26, every
+lineup starter (87,427) and starting pitcher (9,718), state updated a date
+at a time. Log loss, lower is better. "Naive" is the player's own recent
+rate, shrunk to the league.
+
+| Event | Base rate | Model | Naive | League |
+| --- | --- | --- | --- | --- |
+| Hits over 0.5 | 0.609 | 0.6629 | 0.6658 | 0.6691 |
+| Hits over 1.5 | 0.217 | 0.5161 | 0.5193 | 0.5234 |
+| Total bases over 1.5 | 0.353 | 0.6422 | 0.6456 | 0.6494 |
+| HR over 0.5 | 0.116 | 0.3501 | 0.3517 | 0.3591 |
+| Batter K over 0.5 | 0.615 | 0.6411 | 0.6472 | 0.6666 |
+| Starter K over 4.5 | 0.507 | 0.6327 | 0.6476 | - |
+| Starter K over 5.5 | 0.355 | 0.5889 | 0.6022 | - |
+| Starter K, whole distribution (RPS) | - | 1.2606 | 1.2859 | - |
+
+- **Results:** the model beats both baselines on every event, the
+  starter strikeout lines most clearly. Beating naive is necessary, not
+  sufficient: the bar that matters is the no-vig market, from Opening Day.
+- **Tuning:** a grid on 2024 (season decay 0.4/0.6/0.8, prior scale
+  0.5/1/2) was flat, spanning 0.5618-0.5622. The defaults (0.6, 1.0) won.
+- **Known bias 1: P(hits >= 1) runs ~1.5-2 points high** in every
+  calibration bin, while P(hits >= 2) is calibrated. So it is the shape,
+  not the rate. PAs are modelled independent of the team's offence; in
+  reality more hits mean more PAs, so outcomes are more spread out.
+  Next: simulate the team's innings (a lineup Markov chain) so PA count
+  and hits co-vary.
+- **Known bias 2: starter strikeouts average 4.90 predicted vs 4.74
+  actual.** Not fixed by separate starter/reliever baselines (added; small
+  gain). Check batters faced predicted vs actual, and openers, next.
+- **Not in v0:** platoon splits (needs play-by-play; handedness is stored),
+  weather, umpires, lineup uncertainty.
+
 ## Men's college basketball (NCAAB) - feasibility
 
 **Verdict: feasible before Selection Sunday (mid-March 2027).** Free data
