@@ -268,6 +268,7 @@ async def build(db) -> dict:
                                                          (college_players() or {}).get("metrics") or []))),
         ("nba_prop_model", lambda: _now(nba_props(_latest_file(raw / "nba-prop-forecasts-v2" / "reports")))),
         ("ncaab_game_model", lambda: ncaab_forecasts.review(db)),
+        ("ncaab_game_model_pinnacle", lambda: ncaab_forecasts.review_pinnacle(db)),
     ]
     for ident, step in steps:
         try:

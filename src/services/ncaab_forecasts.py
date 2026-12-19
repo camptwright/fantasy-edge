@@ -31,7 +31,7 @@ from config.settings import get_settings
 from src.models.facts import Game
 from src.models.governance import ModelPrediction
 from src.services.ncaab_ratings import GameRow, Params, Ratings, fit, possessions
-from src.utils.odds_math import normal_cdf
+from src.utils.odds_math import normal_cdf, remove_vig_two_way
 
 SPORT = "ncaab"
 VERSION = "ncaab-eff-v1"  # bump with PARAMS: a new version starts a new prospective record
@@ -155,35 +155,83 @@ def _logloss(p: float, y: int) -> float:
     return -math.log(p if y else 1 - p)
 
 
-async def review(db: AsyncSession) -> dict:
-    """Promotion-review entry: frozen forecasts vs the closing spread, game-day clustered."""
+_GRADED = """
+    select p.probability, g.home_score, g.away_score, g.game_time,
+           (select l.line from team_market_lines l
+             where l.game_id = g.id and l.market = 'spread' and l.side = 'home'
+               and l.line_type = 'closing' and l.line is not null
+             order by l.observed_at desc limit 1) as closing_spread,
+           (select l.price_american from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'moneyline' and l.side = 'home'
+               and l.price_american is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_home,
+           (select l.price_american from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'moneyline' and l.side = 'away'
+               and l.price_american is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_away,
+           (select l.line from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'spread' and l.side = 'home'
+               and l.line is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_spread
+    from model_predictions p join games g on g.id = p.game_id
+    where p.artifact_version = :version and g.status = 'final'
+      and g.home_score is not null and g.away_score is not null and g.home_score <> g.away_score
+"""
+
+
+def pinnacle_probability(pin_home: int | None, pin_away: int | None, pin_spread: float | None) -> float | None:
+    """Pinnacle's last pre-tip home win probability: de-vigged moneyline, else its spread."""
+    if pin_home is not None and pin_away is not None:
+        return remove_vig_two_way(pin_home, pin_away)[0]
+    if pin_spread is not None:
+        return normal_cdf(-pin_spread / MARKET_SIGMA)
+    return None
+
+
+def _grade(out: dict, graded: list[tuple[float, int, date, float]]) -> dict:
+    """(model prob, home won, game day, benchmark prob) -> log-loss comparison clustered by game day."""
     from src.services.promotion_review import INSUFFICIENT, cluster_ci, verdict
 
-    rows = (await db.execute(text("""
-        select p.probability, g.home_score, g.away_score, g.game_time,
-               (select l.line from team_market_lines l
-                 where l.game_id = g.id and l.market = 'spread' and l.side = 'home'
-                   and l.line_type = 'closing' and l.line is not null
-                 order by l.observed_at desc limit 1) as line
-        from model_predictions p join games g on g.id = p.game_id
-        where p.artifact_version = :version and g.status = 'final'
-          and g.home_score is not null and g.away_score is not null and g.home_score <> g.away_score
-    """), {"version": VERSION})).all()
-    graded = [(prob, int(hs > as_), local_day(when), line) for prob, hs, as_, when, line in rows if line is not None]
-    out = {"id": "ncaab_game_model", "name": f"College basketball efficiency ratings ({VERSION})",
-           "benchmark": "Market (closing spread as a win probability)",
-           "metric": "log loss, game-day clustered 95% CI", "n": len(graded), "minimum": MIN_DAYS,
-           "forecasts": len(rows)}
+    out = {**out, "n": len(graded), "minimum": MIN_DAYS}
     if not graded:
         return {**out, "clusters": 0, "verdict": INSUFFICIENT}
     diffs = defaultdict(list)
-    for prob, y, day, line in graded:
-        diffs[day].append(_logloss(prob, y) - _logloss(normal_cdf(-line / MARKET_SIGMA), y))
+    for prob, y, day, bench in graded:
+        diffs[day].append(_logloss(prob, y) - _logloss(bench, y))
     ci = cluster_ci(diffs)
     flat = [d for v in diffs.values() for d in v]
     return {**out, "clusters": len(diffs),
             "candidate_log_loss": round(sum(_logloss(p, y) for p, y, _, _ in graded) / len(graded), 4),
-            "benchmark_log_loss": round(sum(_logloss(normal_cdf(-ln / MARKET_SIGMA), y)
-                                            for _, y, _, ln in graded) / len(graded), 4),
+            "benchmark_log_loss": round(sum(_logloss(b, y) for _, y, _, b in graded) / len(graded), 4),
             "difference": round(sum(flat) / len(flat), 4), "ci": ci,
             "verdict": verdict(ci, len(diffs), MIN_DAYS)}
+
+
+async def _graded_rows(db: AsyncSession) -> list:
+    return (await db.execute(text(_GRADED), {"version": VERSION})).all()
+
+
+async def review(db: AsyncSession) -> dict:
+    """Promotion-review entry: frozen forecasts vs the closing spread (ESPN pickcenter), game-day clustered."""
+    rows = await _graded_rows(db)
+    graded = [(r.probability, int(r.home_score > r.away_score), local_day(r.game_time),
+               normal_cdf(-r.closing_spread / MARKET_SIGMA)) for r in rows if r.closing_spread is not None]
+    return _grade({"id": "ncaab_game_model", "name": f"College basketball efficiency ratings ({VERSION})",
+                   "benchmark": "Market (closing spread as a win probability)",
+                   "metric": "log loss, game-day clustered 95% CI", "forecasts": len(rows)}, graded)
+
+
+async def review_pinnacle(db: AsyncSession) -> dict:
+    """Promotion-review entry: the same forecasts vs Pinnacle's last pre-tip price (polled since 2026-12-18)."""
+    rows = await _graded_rows(db)
+    graded, from_spread = [], 0
+    for r in rows:
+        bench = pinnacle_probability(r.pin_home, r.pin_away, r.pin_spread)
+        if bench is None:
+            continue
+        from_spread += r.pin_home is None or r.pin_away is None
+        graded.append((r.probability, int(r.home_score > r.away_score), local_day(r.game_time), bench))
+    return _grade({"id": "ncaab_game_model_pinnacle", "name": f"College basketball efficiency ratings ({VERSION})",
+                   "benchmark": "Pinnacle (last pre-tip moneyline, de-vigged; spread when no moneyline)",
+                   "metric": "log loss, game-day clustered 95% CI", "forecasts": len(rows),
+                   "benchmark_from_spread": from_spread}, graded)

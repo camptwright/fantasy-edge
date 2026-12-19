@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from src.services import ncaab_bracket as nb, ncaab_pool
+from src.utils.odds_math import remove_vig_two_way
 from src.services.ncaab_ratings import GameRow, Params, Ratings, TeamRating, fit, possessions
 
 # (off, def, tempo); off and def each average 100, tempo averages MEAN_T
@@ -288,4 +289,25 @@ async def test_capture_freezes_todays_forecasts_once_and_review_grades_them(db, 
     entry = await ncaab_forecasts.review(db)
     assert entry["n"] == 1 and entry["clusters"] == 1 and entry["verdict"] == "insufficient_data"
     assert entry["candidate_log_loss"] > 0 and entry["benchmark_log_loss"] > 0
+
+    assert (await ncaab_forecasts.review_pinnacle(db))["n"] == 0  # no Pinnacle price yet
+    tip = today.game_time
+    for side, price, when in [("home", -400, tip - timedelta(hours=1)), ("away", 320, tip - timedelta(hours=1)),
+                              ("home", -10000, tip + timedelta(minutes=30))]:  # in-game: ignored
+        db.add(TeamMarketLine(game_id=today.id, market="moneyline", side=side, line=None, price_american=price,
+                              source="pinnacle", line_type="live", observed_at=when))
+    await db.commit()
+    pin = await ncaab_forecasts.review_pinnacle(db)
+    assert pin["id"] == "ncaab_game_model_pinnacle" and pin["n"] == 1 and pin["benchmark_from_spread"] == 0
+    fair_home = remove_vig_two_way(-400, 320)[0]
+    assert pin["benchmark_log_loss"] == pytest.approx(-math.log(fair_home), abs=1e-4)
     assert await db.scalar(select(func.count()).select_from(ModelPrediction)) == 1
+
+
+def test_pinnacle_probability_prefers_the_moneyline():
+    from src.services.ncaab_forecasts import MARKET_SIGMA, pinnacle_probability
+    from src.utils.odds_math import normal_cdf
+
+    assert pinnacle_probability(-150, 130, -3.5) == pytest.approx(remove_vig_two_way(-150, 130)[0])
+    assert pinnacle_probability(None, 130, -3.5) == pytest.approx(normal_cdf(3.5 / MARKET_SIGMA))
+    assert pinnacle_probability(None, None, None) is None
