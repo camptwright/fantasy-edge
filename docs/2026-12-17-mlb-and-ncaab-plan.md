@@ -205,24 +205,27 @@ scripts/ncaab_pool.py --pool-size 25`. Dry run: `--season 2026 --as-of 2026-03-1
 Backtest, 2010-2026 (`research_ncaab_model.py`, section `pools`): ratings
 are frozen before the First Four, graded on the real result against 4,000
 sampled opponents. Opponents follow real ESPN rates for 2023-2026. Before
-that they follow a stand-in fitted to those seasons, logistic(0.119 * seed
-gap + 0.603 * net gap / 10), round-rate RMSE 0.041; the public mostly
+that they follow a stand-in fitted to those seasons, logistic(0.120 * seed
+gap + 0.585 * net gap / 10), round-rate RMSE 0.041; the public mostly
 follows team quality.
 
 | Pool (others) | Fair share | Max points, realised | Optimised, realised | Model's own estimate (optimised) |
 | --- | --- | --- | --- | --- |
-| 10 | 9.1% | 20.9% | 20.4% | 25.4% |
-| 50 | 2.0% | 2.4% | 4.6% | 7.5% |
-| 250 | 0.4% | 0.0% | 0.0% | 2.5% |
+| 10 | 9.1% | 20.4% | 21.9% | 26.3% |
+| 50 | 2.0% | 2.6% | 4.3% | 7.9% |
+| 250 | 0.4% | 0.0% | 0.1% | 2.6% |
+
+(Corrected 2026-12-19: the first run used draft rating settings, prior 2
+games / carryover 0.4, from a stale research copy; these use ncaab-eff-v1.)
 
 - **10-entry pools:** the model's brackets won about twice the fair
   share over 16 tournaments. The optimiser mostly picks the same bracket as
-  max-points.
-- **Real ESPN opponents (2023-26):** both are below fair (6.8% / 7.5%).
-  UConn won twice while the model picked Houston, and 4 seasons is noise.
-- **50-entry pools:** the optimised gain is one season, Michigan 2026, which
-  was a 51% share. The season-clustered CI is [-0.022, +0.093], so the gain
-  is unproven.
+  max-points; gain CI [-0.004, +0.048].
+- **Real ESPN opponents (2023-26):** optimised 10.5% vs max-points 5.9%
+  (fair 9.1%). UConn won twice while the model picked Houston, and 4
+  seasons is noise.
+- **50-entry pools:** the optimised gain is mostly one season, Michigan
+  2026 (a 48% share). Season-clustered CI [-0.024, +0.086]: unproven.
 - **250-entry pools:** nothing won; the tournament lottery dominates.
 - **The model's own P(win) is optimistic**, increasingly so with pool size.
   It assumes it knows more than the public, and in March it is only level
