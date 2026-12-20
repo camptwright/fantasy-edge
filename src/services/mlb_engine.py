@@ -14,7 +14,9 @@ double, triple, home run, other out.
 - **Matchup.** Odds-ratio combination: q_o ~ batter_o x pitcher_o / league_o
   x park_o, normalised over the seven outcomes. Park factors are each
   venue's outcome rates over the league's, shrunk by ``PARK_PRIOR`` PA.
-- **Platoon (v2).** League rates by batter type (L/R/switch) x pitcher hand
+- **Platoon (v2, strikeouts only).** It improved strikeout forecasts but not
+  hits, total bases or home runs (2024 and 2025-26), so only batter and
+  starter strikeouts use it. League rates by batter type (L/R/switch) x pitcher hand
   turn q_o into a left/right matchup: the cell's rate over what each side's
   overall rate already contains, given the mix of hands he has actually
   faced. ``platoon_prior`` adds each player's own split, shrunk toward the
@@ -84,8 +86,8 @@ class Params:
     prior_scale: float = 1.0
     bf_sd: float = 4.5  # normal spread of batters faced until enough empirical ratios exist
     environment: bool = True  # v1: mix batter forecasts over the team's game environment
-    platoon: bool = True  # v2: left/right matchups
-    platoon_prior: float | None = None  # PA of league split behind a player's own split; None = league split only
+    platoon: bool = True  # v2: left/right matchups, for strikeouts
+    platoon_prior: float | None = 1500.0  # PA of league split behind a player's own split; None = league split only
 
 
 def batter_counts(line: dict) -> np.ndarray:
@@ -415,15 +417,16 @@ class BatterForecast:
 
 
 def pa_rates(state: State, pid: str, slot: int, opp_starter: str | None, venue: int | None,
-             season: int) -> list[np.ndarray]:
+             season: int, platoon: bool = False) -> list[np.ndarray]:
     """Outcome probabilities for the batter's 1st, 2nd, ... plate appearance (starter, then bullpen)."""
+    hands = state.platoon if platoon else (lambda batter, pitcher: np.ones(7))
     league = state.league_rate(season)
     park = state.park(venue, season, league)
     b = state.batter_rate(pid, season, league)
-    vs_pen = matchup(b, state.role_rate(season, False, league), league, park * state.platoon(pid, None))
+    vs_pen = matchup(b, state.role_rate(season, False, league), league, park * hands(pid, None))
     if opp_starter is not None:
         sp = state.pitcher_rate(opp_starter, season, league, state.role_rate(season, True, league))
-        vs_sp = matchup(b, sp, league, park * state.platoon(pid, opp_starter))
+        vs_sp = matchup(b, sp, league, park * hands(pid, opp_starter))
         bf = state.bf_dist(opp_starter, season)
         survive = 1 - np.cumsum(bf)  # P(BF > n)
     else:
@@ -441,13 +444,14 @@ def forecast_batter(state: State, pid: str, slot: int, home: bool, opp_starter: 
                     per_pa: list[np.ndarray] | None = None) -> BatterForecast:
     """``team_reach``: the lineup's expected per-PA on-base rate today (see ``forecast_lineup``)."""
     per_pa = per_pa or pa_rates(state, pid, slot, opp_starter, venue, season)
+    k_per_pa = pa_rates(state, pid, slot, opp_starter, venue, season, platoon=True)
     ind = lambda o: (np.arange(7) == o).astype(int)  # noqa: E731
     stats = (HIT, BASES, ind(HR), ind(SO), ind(BB))
     out = [np.zeros(17) for _ in stats]
     for w, pa, m in state.environments(slot, home, team_reach, state.league_rate(season)):
-        adj = [q * m / (q * m).sum() for q in per_pa]
+        adj, k_adj = ([q * m / (q * m).sum() for q in rates] for rates in (per_pa, k_per_pa))
         for acc, values in zip(out, stats):
-            acc += w * stat_dist(adj, values, pa)
+            acc += w * stat_dist(k_adj if values[SO] else adj, values, pa)
     return BatterForecast(*(d / d.sum() for d in out))
 
 

@@ -171,3 +171,14 @@ def test_plays_keeps_plate_appearances_only():
     m = {"batter": {"id": 1}, "pitcher": {"id": 2}, "batSide": {"code": "L"}, "pitchHand": {"code": "R"}}
     pbp = {"allPlays": [{"result": {"eventType": e}, "matchup": m} for e in ("walk", "caught_stealing_2b", "home_run")]}
     assert plays(pbp) == [["1", "2", "L", "R", me.BB], ["1", "2", "L", "R", me.HR]]
+
+
+def test_platoon_changes_strikeouts_only():
+    state = _platoon_state()
+    state.league[2025] = sum(state.cell.values())
+    on = me.forecast_batter(state, "lb", 1, True, "lp", 1, 2025)
+    state.params = me.Params(platoon=False)
+    off = me.forecast_batter(state, "lb", 1, True, "lp", 1, 2025)
+    assert on.strikeouts[0] < off.strikeouts[0]  # lefty bat vs lefty: more strikeouts
+    for stat in ("hits", "total_bases", "home_runs", "walks"):
+        assert getattr(on, stat) == pytest.approx(getattr(off, stat))

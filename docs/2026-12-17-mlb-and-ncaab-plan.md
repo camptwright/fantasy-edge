@@ -55,7 +55,7 @@ qualify anything. Qualification has to be prospective from Opening Day.
 - Pre-Opening-Day market data is too thin to tell us whether the engine
   beats books; don't read anything into the Sept-Oct sample.
 
-### MLB engine status (v0 and v1, 2026-12-19)
+### MLB engine status (v0-v2, 2026-12-20)
 
 **Data.** The Dec-Jan backfill went to a research archive, not production
 tables: `production player_game_stats` has no batting-order slot, starter,
@@ -127,8 +127,32 @@ from structure, not rates.
 - *Now:* batters faced 21.90 vs 21.92, strikeouts 4.77 vs 4.74. RPS
   improved 2.3%, the biggest gain in either version.
 
-- **Not yet:** platoon splits (needs play-by-play; handedness is stored),
-  weather, umpires, lineup uncertainty.
+**v2: left/right matchups (2026-12-20), strikeouts only.**
+- *Data:* play-by-play for all 14,577 games (batter, pitcher, sides, outcome
+  per plate appearance), in `mlb-research/pbp/`.
+- *Method:* the league rate for batter type (L/R/switch) x pitcher hand,
+  relative to what each player's overall rate already contains given the
+  hands he has faced, plus his own split shrunk by 1,500 PA. Bullpen PAs use
+  the mix of hands relievers show that batter type.
+- *Test:* `research_mlb_engine.py --platoon` at commit "left/right matchups
+  (all stats)"; prior chosen on 2024, graded on 2025-26. Change in loss vs v1,
+  95% CI resampling days:
+
+| Stat | 2024 (tuning) | 2025-26 (test) | 95% CI (test) |
+| --- | --- | --- | --- |
+| Batter K over 0.5 | -0.00043 | -0.00049 | [-0.00062, -0.00035] |
+| Starter K (RPS) | -0.00012 | -0.00067 | [-0.00147, +0.00010] |
+| Hits over 0.5 | +0.00015 | +0.00005 | [-0.00004, +0.00016] |
+| Hits over 1.5 | +0.00004 | +0.00006 | [-0.00004, +0.00016] |
+| Total bases over 1.5 | +0.00005 | +0.00010 | [-0.00005, +0.00025] |
+| HR over 0.5 | -0.00006 | +0.00002 | [-0.00014, +0.00018] |
+
+- *Decision:* only batter and starter strikeouts use it; everything else is
+  v1. Starter strikeouts are a lean, not proven. Final 2025-26 scores: batter
+  K 0.6404 (v1 0.6409), starter K RPS 1.2309 (v1 1.2316). The gain is small:
+  about 8% of the gap v1 had already opened over the naive baseline for batter
+  strikeouts.
+- **Not yet:** weather, umpires, lineup uncertainty.
 
 ## Men's college basketball (NCAAB) - feasibility
 
