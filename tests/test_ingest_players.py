@@ -232,3 +232,19 @@ async def test_player_stat_uniqueness_is_enforced_by_the_database(db):
     with pytest.raises(Exception):
         await db.flush()
     await db.rollback()
+
+
+async def test_second_espn_id_is_added_next_to_the_first(db):
+    from src.ingest.players import link_espn_ids
+    player = Player(gsis_id="two-espn", full_name="Two Ids", position="TE")
+    db.add(player)
+    await db.flush()
+    db.add(PlayerExternalId(player_id=player.id, source="espn_nfl", external_id="9990001"))
+    await db.flush()
+    records = [dict(gsis_id="two-espn", espn_id="9990002"),
+               dict(gsis_id="clash-a", espn_id="9990003"), dict(gsis_id="clash-b", espn_id="9990003")]
+    assert await link_espn_ids(db, records) == 1
+    assert await link_espn_ids(db, records) == 0
+    ids = (await db.scalars(select(PlayerExternalId.external_id).where(
+        PlayerExternalId.player_id == player.id, PlayerExternalId.source == "espn_nfl"))).all()
+    assert set(ids) == {"9990001", "9990002"}

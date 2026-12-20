@@ -379,10 +379,17 @@ def _apply_schedule_fields(
     if isinstance(competition.get("neutralSite"), bool):
         game.neutral_site = competition["neutralSite"]
 
-    state = ((competition.get("status") or {}).get("type") or {}).get("state")
+    status = (competition.get("status") or {}).get("type") or {}
     game.status = {"pre": "scheduled", "in": "in_progress", "post": "final"}.get(
-        state, "scheduled"
+        status.get("state"), "scheduled"
     )
+    # Postponed, cancelled and suspended games are also state "post", with completed=False.
+    if game.status == "final" and status.get("completed") is False:
+        game.status = "cancelled"
+    # A finished game keeps its date even when ESPN never had a valid tip time:
+    # one undated final blocks every rating replay for the sport.
+    if game.status == "final" and game.game_time is None and event.get("date"):
+        game.game_time = datetime.fromisoformat(event["date"].replace("Z", "+00:00"))
 
 
 def _apply_scores(
@@ -399,6 +406,9 @@ def _apply_scores(
         game.home_score = int(home_score) if game.status!='scheduled' and home_score not in (None, "") else None
     if away_seen:
         game.away_score = int(away_score) if game.status!='scheduled' and away_score not in (None, "") else None
+    # ESPN completes some college games without ever recording a score (0-0): no usable result.
+    if game.status == "final" and game.home_score == 0 and game.away_score == 0:
+        game.status = "cancelled"
 
 
 def _odds_rows(event: dict[str, Any]) -> list[dict[str, Any]]:

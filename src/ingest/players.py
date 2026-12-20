@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from typing import Any
 
 from sqlalchemy import or_, select
@@ -53,13 +54,13 @@ STAT_COLUMNS = [
 async def ingest_players(db: AsyncSession) -> int:
     nfl = _nflreadpy()
     async with record_run(db, f"{SOURCE}:players") as run:
-        for record in _records(nfl.load_players()):
+        records = _records(nfl.load_players())
+        known = set((await db.scalars(select(Player.gsis_id).where(Player.gsis_id.is_not(None)))).all())
+        for record in records:
             gsis_id = record.get("gsis_id")
-            if not gsis_id:
+            if not gsis_id or gsis_id in known:
                 continue
-            existing = await db.scalar(select(Player).where(Player.gsis_id == gsis_id))
-            if existing is not None:
-                continue
+            known.add(gsis_id)
             player = Player(
                 gsis_id=gsis_id,
                 full_name=record.get("display_name") or record.get("full_name") or "",
@@ -71,8 +72,40 @@ async def ingest_players(db: AsyncSession) -> int:
                 PlayerExternalId(player_id=player.id, source=SOURCE, external_id=gsis_id)
             )
             run.rows_written += 1
+        run.rows_written += await link_espn_ids(db, records)
         await db.commit()
         return run.rows_written
+
+
+# ESPN ids nflverse does not publish, each checked by hand against ESPN's athlete page.
+ESPN_ID_OVERRIDES = {"00-0041376": "4691889"}  # Gregory Desrosiers (Greg Desrosiers Jr.), LAC RB, 2026-12-20
+
+
+async def link_espn_ids(db: AsyncSession, records: list[dict[str, Any]]) -> int:
+    """Add nflverse's published GSIS-to-ESPN links; never name-match.
+
+    ESPN sometimes gives one player a second id (Chris Manhertz: 4071345 and
+    2531358), so a new id is added next to the old one, never replacing it.
+    """
+    espn_of, gsis_of = defaultdict(set), defaultdict(set)
+    for record in records:
+        gsis_id, espn_id = record.get("gsis_id"), str(record.get("espn_id") or "")
+        espn_id = espn_id if espn_id.isdigit() else ESPN_ID_OVERRIDES.get(gsis_id, "")
+        if gsis_id and espn_id:
+            espn_of[gsis_id].add(espn_id)
+            gsis_of[espn_id].add(gsis_id)
+    players = dict((await db.execute(select(Player.gsis_id, Player.id).where(
+        Player.sport == "nfl", Player.gsis_id.is_not(None)))).all())
+    known = set((await db.scalars(select(PlayerExternalId.external_id).where(
+        PlayerExternalId.source == "espn_nfl"))).all())
+    written = 0
+    for gsis_id, ids in espn_of.items():
+        espn_id = next(iter(ids))
+        if len(ids) == 1 and len(gsis_of[espn_id]) == 1 and gsis_id in players and espn_id not in known:
+            db.add(PlayerExternalId(player_id=players[gsis_id], source="espn_nfl", external_id=espn_id))
+            written += 1
+    await db.flush()
+    return written
 
 
 async def ingest_player_stats(db: AsyncSession, seasons: list[int], *, records=None) -> int:

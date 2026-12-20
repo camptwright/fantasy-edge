@@ -311,3 +311,17 @@ async def test_upsert_event_existing_game_keeps_omitted_side_score_when_poll_is_
         "the side absent from this poll's competitor list must keep its "
         "prior DB value, not be nulled out"
     )
+
+
+@pytest.mark.parametrize("completed,scores,status", [
+    (True, ("70", "60"), "final"), (False, ("0", "0"), "cancelled"), (True, ("0", "0"), "cancelled")])
+def test_only_played_games_become_final(completed, scores, status):
+    """ESPN reports postponed/cancelled games as state "post"; 1,744 became 0-0 finals (2026-12-20)."""
+    from src.ingest.espn import _apply_schedule_fields, _apply_scores
+    game = Game(season=2026)
+    competition = {"timeValid": False, "status": {"type": {"state": "post", "completed": completed}}}
+    event = {"date": "2026-12-01T05:00Z", "season": {"year": 2026}, "competitions": [competition]}
+    _apply_schedule_fields(game, event, competition, "ncaab")
+    _apply_scores(game, *scores, True, True)
+    assert game.status == status
+    assert (game.game_time is not None) == completed  # a finished game is dated even without a tip time
