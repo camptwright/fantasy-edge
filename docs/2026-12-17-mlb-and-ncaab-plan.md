@@ -242,6 +242,21 @@ Research only (artifact `ncaab-eff-v1`); nothing is served.
   against the closing spread, clustered by game day (verdict after 30 days).
   The current table is written to `raw/ncaab-ratings/latest.json`.
 
+### Unplayed games (2026-12-20)
+
+ESPN reports postponed, cancelled and suspended games as state "post", and
+completes some games without a score. 1,740 of these were stored as 0-0
+finals, and both the efficiency ratings and Elo counted them (about 900 in
+2021, 376 in 2022, 5-74 in most other seasons). They are now `cancelled`,
+10 undated finals have dates, and the Elo replay that they blocked has run.
+
+Backtest re-run with the same settings (`--quick`), before -> after:
+all games 0.5704 -> 0.5487 (mostly because the fake games are no longer
+graded); with a closing line 0.5510 -> 0.5507 (market 0.5417); tournament
+0.5521 -> 0.5517; tournament with a line 0.552 -> 0.551 (market 0.556, CI
+[-0.013, +0.004]). Settings were not re-tuned. Forecasts frozen before
+2026-12-20 used the old ratings and stay in the prospective record.
+
 ### Tried and rejected: blowout damping (2026-12-18)
 
 `Params.blowout_cap` / `blowout_slope` damp per-100 margins beyond a cap
@@ -280,27 +295,28 @@ scripts/ncaab_pool.py --pool-size 25`. Dry run: `--season 2026 --as-of 2026-03-1
 Backtest, 2010-2026 (`research_ncaab_model.py`, section `pools`): ratings
 are frozen before the First Four, graded on the real result against 4,000
 sampled opponents. Opponents follow real ESPN rates for 2023-2026. Before
-that they follow a stand-in fitted to those seasons, logistic(0.120 * seed
-gap + 0.585 * net gap / 10), round-rate RMSE 0.041; the public mostly
+that they follow a stand-in fitted to those seasons, logistic(0.119 * seed
+gap + 0.589 * net gap / 10), round-rate RMSE 0.041; the public mostly
 follows team quality.
 
 | Pool (others) | Fair share | Max points, realised | Optimised, realised | Model's own estimate (optimised) |
 | --- | --- | --- | --- | --- |
-| 10 | 9.1% | 20.4% | 21.9% | 26.3% |
-| 50 | 2.0% | 2.6% | 4.3% | 7.9% |
-| 250 | 0.4% | 0.0% | 0.1% | 2.6% |
+| 10 | 9.1% | 21.0% | 21.2% | 27.1% |
+| 50 | 2.0% | 2.5% | 4.6% | 8.2% |
+| 250 | 0.4% | 0.0% | 0.2% | 2.6% |
 
-(Corrected 2026-12-19: the first run used draft rating settings, prior 2
-games / carryover 0.4, from a stale research copy; these use ncaab-eff-v1.)
+(Third run, 2026-12-20. The first used draft rating settings; the second
+still counted 1,740 unplayed games as 0-0 finals, see "Unplayed games".)
 
 - **10-entry pools:** the model's brackets won about twice the fair
   share over 16 tournaments. The optimiser mostly picks the same bracket as
-  max-points; gain CI [-0.004, +0.048].
-- **Real ESPN opponents (2023-26):** optimised 10.5% vs max-points 5.9%
-  (fair 9.1%). UConn won twice while the model picked Houston, and 4
-  seasons is noise.
+  max-points; gain CI [-0.007, +0.010].
+- **Real ESPN opponents (2023-26):** BELOW the fair share: optimised 5.1%
+  vs max-points 6.0% (fair 9.1%). The second run had said 10.5%; that came
+  from one season (2023) and vanished with the data fix. The twofold edge
+  above rests on the stand-in opponents.
 - **50-entry pools:** the optimised gain is mostly one season, Michigan
-  2026 (a 48% share). Season-clustered CI [-0.024, +0.086]: unproven.
+  2026 (a 48% share). Season-clustered CI [-0.018, +0.086]: unproven.
 - **250-entry pools:** nothing won; the tournament lottery dominates.
 - **The model's own P(win) is optimistic**, increasingly so with pool size.
   It assumes it knows more than the public, and in March it is only level
