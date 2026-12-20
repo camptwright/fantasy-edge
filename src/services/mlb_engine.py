@@ -1,4 +1,4 @@
-"""MLB batter and starting-pitcher prop engine, v1 (research; nothing served).
+"""MLB batter and starting-pitcher prop engine, v2 (research; nothing served).
 
 Per plate appearance, seven outcomes: strikeout, walk (incl. HBP), single,
 double, triple, home run, other out.
@@ -14,6 +14,12 @@ double, triple, home run, other out.
 - **Matchup.** Odds-ratio combination: q_o ~ batter_o x pitcher_o / league_o
   x park_o, normalised over the seven outcomes. Park factors are each
   venue's outcome rates over the league's, shrunk by ``PARK_PRIOR`` PA.
+- **Platoon (v2).** League rates by batter type (L/R/switch) x pitcher hand
+  turn q_o into a left/right matchup: the cell's rate over what each side's
+  overall rate already contains, given the mix of hands he has actually
+  faced. ``platoon_prior`` adds each player's own split, shrunk toward the
+  league's by that many PA. Bullpen PAs use the hands relievers of that
+  league actually show to that batter type.
 - **Starter vs bullpen.** The batter in lineup slot s takes the team's PAs
   s, s+9, ...; PA i is against the opposing starter with P(starter's batters
   faced >= i). Bullpen PAs use all relievers' allowed rates; starters shrink
@@ -36,7 +42,7 @@ double, triple, home run, other out.
   k) over batters faced, each faced batter's K chance from the opposing
   lineup in order.
 
-Not yet: platoon splits (need play-by-play), weather, umpires, lineup
+Not yet: weather, umpires, lineup
 uncertainty before lineups post.
 """
 
@@ -63,6 +69,8 @@ RESID_MIN = 300  # actual/expected BF ratios needed before the empirical spread 
 MAX_PA = 7
 MAX_BF = 45
 RATE_FLOOR = 1e-6
+MIX_PRIOR = 100.0  # PA of league-typical hand mix behind a player's own
+PLATOON_MIN = 20000  # plate appearances needed before platoon rates are used
 T_BINS = 8  # team plate appearances in the game: <=31, 32-34, ..., 47-49, >=50
 
 
@@ -76,6 +84,8 @@ class Params:
     prior_scale: float = 1.0
     bf_sd: float = 4.5  # normal spread of batters faced until enough empirical ratios exist
     environment: bool = True  # v1: mix batter forecasts over the team's game environment
+    platoon: bool = True  # v2: left/right matchups
+    platoon_prior: float | None = None  # PA of league split behind a player's own split; None = league split only
 
 
 def batter_counts(line: dict) -> np.ndarray:
@@ -93,8 +103,13 @@ def pitcher_counts(line: dict) -> np.ndarray:
 class State:
     """Running counts, updated a date at a time so no game sees its own date's results."""
 
-    def __init__(self, params: Params = Params()) -> None:
+    def __init__(self, params: Params = Params(), people: dict[str, list[str | None]] | None = None) -> None:
         self.params = params
+        self.people = people or {}  # {id: [bats, throws]}
+        self.cell: dict[tuple[str, str], np.ndarray] = defaultdict(lambda: np.zeros(7))  # (batter type, hand)
+        self.bat_split: dict[tuple[str, str], np.ndarray] = defaultdict(lambda: np.zeros(7))  # (batter, hand)
+        self.pitch_split: dict[tuple[str, str], np.ndarray] = defaultdict(lambda: np.zeros(7))  # (pitcher, type)
+        self.pen_hands: dict[tuple[str, str], float] = defaultdict(float)  # (type, hand) PAs against relievers
         self.bat: dict[tuple[str, int], np.ndarray] = defaultdict(lambda: np.zeros(7))
         self.pitch: dict[tuple[str, int], np.ndarray] = defaultdict(lambda: np.zeros(5))
         self.league: dict[int, np.ndarray] = defaultdict(lambda: np.zeros(7))
@@ -116,6 +131,15 @@ class State:
     # ------------------------------------------------------------ updates
     def add(self, game: dict) -> None:
         season = game["season"]
+        starters = {game["home"]["starter"], game["away"]["starter"]}
+        for batter, pitcher, _, _, outcome in game.get("plays") or []:
+            t, h = self.bats(batter), self.throws(pitcher)
+            if t and h:
+                self.cell[(t, h)][outcome] += 1
+                self.bat_split[(batter, h)][outcome] += 1
+                self.pitch_split[(pitcher, t)][outcome] += 1
+                if pitcher not in starters:
+                    self.pen_hands[(t, h)] += 1
         for side, home in (("home", True), ("away", False)):
             team = game[side]
             team_pa = sum(line["pa"] for line in team["batters"].values())
@@ -210,6 +234,53 @@ class State:
         c = self.venue.get((venue, season), np.zeros(7)) + self.venue.get((venue, season - 1), np.zeros(7))
         n = c.sum()
         return ((c + PARK_PRIOR * league) / (n + PARK_PRIOR)) / np.maximum(league, RATE_FLOOR)
+
+    # ------------------------------------------------------------ platoon
+    def bats(self, pid: str) -> str | None:
+        t = (self.people.get(pid) or [None, None])[0]
+        return t if t in ("L", "R", "S") else None
+
+    def throws(self, pid: str) -> str | None:
+        h = (self.people.get(pid) or [None, None])[1]
+        return h if h in ("L", "R") else None
+
+    def _split(self, own: dict[str, np.ndarray], cells: dict[str, np.ndarray], key: str) -> np.ndarray:
+        """One player's rate multiplier against ``key`` (a hand or batter type) relative to his overall rate.
+
+        ``own``/``cells``: his and the league's outcome counts against each key."""
+        n = {k: own[k].sum() for k in cells}
+        rate = {k: np.maximum(c / c.sum(), RATE_FLOOR) for k, c in cells.items()}
+        league_n = sum(c.sum() for c in cells.values())
+        total = sum(n.values()) + MIX_PRIOR
+        mix = {k: (n[k] + MIX_PRIOR * cells[k].sum() / league_n) / total for k in cells}
+        f = rate[key] / sum(mix[k] * rate[k] for k in cells)
+        prior = self.params.platoon_prior
+        if prior is not None and n[key]:
+            # Own split: outcomes seen against this key vs expected from his overall rate and the league split.
+            overall = sum(own.values()) / sum(n.values())
+            seen = sum(n[k] * rate[k] for k in cells) / sum(n.values())
+            f = f * (own[key] + prior * rate[key]) / (n[key] * overall * rate[key] / seen + prior * rate[key])
+        return f
+
+    def platoon(self, batter: str, pitcher: str | None) -> np.ndarray:
+        """Multiplier on the hand-blind matchup; ``pitcher`` None = a typical reliever for this batter type."""
+        t = self.bats(batter)
+        if not self.params.platoon or t is None or sum(c.sum() for c in self.cell.values()) < PLATOON_MIN:
+            return np.ones(7)
+        cells = {h: self.cell[(t, h)] for h in "LR"}
+        own = {h: self.bat_split.get((batter, h), np.zeros(7)) for h in "LR"}
+        if pitcher is None:
+            seen = sum(self.pen_hands[(t, h)] for h in "LR")
+            return sum(self.pen_hands[(t, h)] / seen * self._split(own, cells, h) for h in "LR")
+        h = self.throws(pitcher)
+        if h is None:
+            return np.ones(7)
+        by_type = {k: self.cell[(k, h)] for k in "LRS"}
+        theirs = {k: self.pitch_split.get((pitcher, k), np.zeros(7)) for k in "LRS"}
+        # batter split x pitcher split counts the cell's rate twice: divide one out, as league_o is in matchup().
+        pooled = sum(self.cell.values())
+        cell = np.maximum(cells[h] / cells[h].sum(), RATE_FLOOR)
+        return self._split(own, cells, h) * self._split(theirs, by_type, t) * (pooled / pooled.sum()) / cell
 
     # ----------------------------------------------------------- workload
     def workload(self, season: int) -> float:
@@ -349,10 +420,10 @@ def pa_rates(state: State, pid: str, slot: int, opp_starter: str | None, venue: 
     league = state.league_rate(season)
     park = state.park(venue, season, league)
     b = state.batter_rate(pid, season, league)
-    vs_pen = matchup(b, state.role_rate(season, False, league), league, park)
+    vs_pen = matchup(b, state.role_rate(season, False, league), league, park * state.platoon(pid, None))
     if opp_starter is not None:
         sp = state.pitcher_rate(opp_starter, season, league, state.role_rate(season, True, league))
-        vs_sp = matchup(b, sp, league, park)
+        vs_sp = matchup(b, sp, league, park * state.platoon(pid, opp_starter))
         bf = state.bf_dist(opp_starter, season)
         survive = 1 - np.cumsum(bf)  # P(BF > n)
     else:
@@ -395,7 +466,8 @@ def forecast_starter_k(state: State, pid: str, lineup: list[str], venue: int | N
     league = state.league_rate(season)
     park = state.park(venue, season, league)
     p = state.pitcher_rate(pid, season, league, state.role_rate(season, True, league))
-    q_k = [matchup(state.batter_rate(b, season, league), p, league, park)[SO] for b in lineup] or [league[SO]]
+    q_k = [matchup(state.batter_rate(b, season, league), p, league, park * state.platoon(b, pid))[SO]
+           for b in lineup] or [league[SO]]
     bf = state.bf_dist(pid, season)
     out, cur = np.zeros(size), np.zeros(size)
     cur[0] = 1.0

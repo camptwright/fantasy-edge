@@ -134,3 +134,40 @@ def test_past_seasons_are_rescaled_to_this_seasons_league():
     state.league[2025] = np.array([2000, 900, 1400, 450, 40, 300, 4910.0])  # 20%
     state.bat[("b", 2024)] = np.array([150, 50, 80, 30, 2, 20, 268.0])
     assert state._weighted(state.bat, "b", 2025, 7)[me.SO] == pytest.approx(0.6 * 150 * 0.8)
+
+
+def _platoon_state(prior: float | None = None) -> me.State:
+    """League: lefty bats strike out 30% vs lefties, 20% vs righties; righty bats 20% vs both. Hands 50/50."""
+    state = me.State(me.Params(platoon_prior=prior), {"lb": ["L", "R"], "rb": ["R", "R"], "lp": ["R", "L"], "rp": ["R", "R"]})
+    for t, h, k in (("L", "L", 0.3), ("L", "R", 0.2), ("R", "L", 0.2), ("R", "R", 0.2), ("S", "L", 0.2), ("S", "R", 0.2)):
+        state.cell[(t, h)] = 10000 * np.array([k, 0.1, 0.15, 0.04, 0.005, 0.03, 0.675 - k])
+        state.pen_hands[(t, h)] = 100
+    return state
+
+
+def test_platoon_matchup_of_typical_players_is_the_cell_rate():
+    state = _platoon_state()
+    pooled = sum(state.cell.values())
+    league = pooled / pooled.sum()
+    batter = (state.cell[("L", "L")] + state.cell[("L", "R")]) / 20000  # what a typical lefty bat shows overall
+    pitcher = sum(state.cell[(t, "L")] for t in "LRS") / 30000  # what a typical lefty pitcher allows overall
+    q = me.matchup(batter, pitcher, league, state.platoon("lb", "lp"))
+    assert q == pytest.approx(state.cell[("L", "L")] / 10000, rel=1e-6)
+    assert state.platoon("lb", None) == pytest.approx(np.ones(7))  # 50/50 bullpen = his usual mix
+    assert state.platoon("unknown", "lp") == pytest.approx(np.ones(7))
+
+
+def test_own_split_moves_the_matchup_only_as_far_as_the_evidence():
+    def k(prior, n):
+        state = _platoon_state(prior)
+        state.bat_split[("lb", "L")] = n * np.array([0.5, 0.1, 0.1, 0.02, 0, 0.02, 0.26])  # far worse vs lefties
+        state.bat_split[("lb", "R")] = n * np.array([0.2, 0.1, 0.15, 0.04, 0.005, 0.03, 0.475])
+        return state.platoon("lb", "lp")[me.SO]
+    assert k(None, 500) < k(1500, 100) < k(1500, 500) < k(500, 500)
+
+
+def test_plays_keeps_plate_appearances_only():
+    from src.services.mlb_dataset import plays
+    m = {"batter": {"id": 1}, "pitcher": {"id": 2}, "batSide": {"code": "L"}, "pitchHand": {"code": "R"}}
+    pbp = {"allPlays": [{"result": {"eventType": e}, "matchup": m} for e in ("walk", "caught_stealing_2b", "home_run")]}
+    assert plays(pbp) == [["1", "2", "L", "R", me.BB], ["1", "2", "L", "R", me.HR]]

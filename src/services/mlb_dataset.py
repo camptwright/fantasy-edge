@@ -8,6 +8,9 @@ the research data lives here instead, as files, and never touches it.
 
 Layout under ``<raw_archive_dir>/mlb-research/``:
 - ``games/<season>/<gamePk>.json``: ``compact()`` of the final boxscore.
+- ``pbp/<season>/<gamePk>.json``: ``plays()`` of the play-by-play, one
+  [batter, pitcher, batter side, pitcher hand, outcome] per plate appearance
+  (outcome = index into mlb_engine.OUTCOMES), for platoon splits.
 - ``people.json``: {person id: [bats, throws]} from ``/people`` (L/R/S).
 
 ``build`` is restartable: a game already on disk is never fetched again.
@@ -35,6 +38,14 @@ PITCH_FIELDS = ("battersFaced", "outs", "strikeOuts", "baseOnBalls", "hitByPitch
                 "earnedRuns", "numberOfPitches")
 PITCH_KEYS = ("bf", "outs", "so", "bb", "hbp", "h", "hr", "er", "pitches")
 CONCURRENCY = 6
+OUTCOME_OF = {"strikeout": 0, "strike_out": 0, "strikeout_double_play": 0, "strikeout_triple_play": 0,
+              "walk": 1, "intent_walk": 1, "hit_by_pitch": 1, "single": 2, "double": 3, "triple": 4, "home_run": 5,
+              # every other event type MLB flags as a plate appearance (/eventTypes, 2026-12-20)
+              **dict.fromkeys(("double_play", "field_error", "field_out", "fielders_choice", "fielders_choice_out",
+                               "force_out", "grounded_into_double_play", "triple_play", "sac_fly", "catcher_interf",
+                               "batter_interference", "fan_interference", "sac_fly_double_play", "sac_bunt",
+                               "sac_bunt_double_play"), 6)}
+PBP_FIELDS = "allPlays,result,eventType,matchup,batter,id,pitcher,batSide,code,pitchHand"
 
 
 def root() -> Path:
@@ -75,6 +86,18 @@ def compact(box: dict, game: dict) -> dict:
     return out
 
 
+def plays(pbp: dict) -> list[list]:
+    """Plate appearances only: baserunning events that end an inning are skipped."""
+    out = []
+    for play in pbp["allPlays"]:
+        outcome = OUTCOME_OF.get((play.get("result") or {}).get("eventType"))
+        if outcome is not None:
+            m = play["matchup"]
+            out.append([str(m["batter"]["id"]), str(m["pitcher"]["id"]), m["batSide"]["code"],
+                        m["pitchHand"]["code"], outcome])
+    return out
+
+
 async def _get(client: httpx.AsyncClient, path: str, **params) -> dict:
     for attempt in range(4):
         try:
@@ -88,6 +111,29 @@ async def _get(client: httpx.AsyncClient, path: str, **params) -> dict:
     raise AssertionError("unreachable")
 
 
+async def _archive(games: dict[int, dict], folder: Path, fetch, label: str) -> dict[str, int]:
+    """Write fetch(game) for each game with no file yet; a failed game stays missing and is retried next run."""
+    folder.mkdir(parents=True, exist_ok=True)
+    todo = [g for pk, g in games.items() if not (folder / f"{pk}.json").exists()]
+    sem = asyncio.Semaphore(CONCURRENCY)
+    failed = 0
+
+    async def one(game: dict) -> None:
+        nonlocal failed
+        async with sem:
+            try:
+                record = await fetch(game)
+            except (httpx.HTTPError, ValueError, KeyError, IndexError):
+                failed += 1
+                return
+            tmp = folder / f"{game['gamePk']}.json.tmp"
+            tmp.write_text(json.dumps(record, separators=(",", ":")))
+            tmp.replace(folder / f"{game['gamePk']}.json")
+
+    await asyncio.gather(*(one(g) for g in todo))
+    return {f"{label}_fetched": len(todo) - failed, f"{label}_failed": failed}
+
+
 async def build(seasons: Iterable[int], base: Path | None = None) -> dict[int, dict[str, int]]:
     """Fetch every final regular-season game of each season not yet on disk."""
     base = base or root()
@@ -98,27 +144,16 @@ async def build(seasons: Iterable[int], base: Path | None = None) -> dict[int, d
             games = {g["gamePk"]: g for d in sched.get("dates", []) for g in d.get("games", [])
                      if (g.get("status") or {}).get("abstractGameState") == "Final"
                      and (g.get("status") or {}).get("codedGameState") != "C"}
-            folder = base / "games" / str(season)
-            folder.mkdir(parents=True, exist_ok=True)
-            todo = [g for pk, g in games.items() if not (folder / f"{pk}.json").exists()]
-            sem = asyncio.Semaphore(CONCURRENCY)
-            failed = 0
 
-            async def one(game: dict) -> None:
-                nonlocal failed
-                async with sem:
-                    try:
-                        box = await _get(client, f"/game/{game['gamePk']}/boxscore")
-                        record = compact(box, game)
-                    except (httpx.HTTPError, ValueError, KeyError, IndexError):
-                        failed += 1
-                        return
-                    tmp = folder / f"{game['gamePk']}.json.tmp"
-                    tmp.write_text(json.dumps(record, separators=(",", ":")))
-                    tmp.replace(folder / f"{game['gamePk']}.json")
+            async def box(game: dict) -> dict:
+                return compact(await _get(client, f"/game/{game['gamePk']}/boxscore"), game)
 
-            await asyncio.gather(*(one(g) for g in todo))
-            summary[season] = {"final": len(games), "fetched": len(todo) - failed, "failed": failed}
+            async def pbp(game: dict) -> list[list]:
+                return plays(await _get(client, f"/game/{game['gamePk']}/playByPlay", fields=PBP_FIELDS))
+
+            summary[season] = {"final": len(games),
+                               **await _archive(games, base / "games" / str(season), box, "box"),
+                               **await _archive(games, base / "pbp" / str(season), pbp, "pbp")}
             print(f"mlb dataset {season}: {summary[season]}", flush=True)
         await _people(client, base)
     return summary
@@ -157,6 +192,9 @@ def load(seasons: Iterable[int], base: Path | None = None) -> tuple[list[dict], 
     """(games in date order, people) for the engines."""
     base = base or root()
     games = sorted(iter_games(base, seasons), key=lambda g: (g["time"] or "", g["pk"]))
+    for g in games:
+        path = base / "pbp" / str(g["season"]) / f"{g['pk']}.json"
+        g["plays"] = json.loads(path.read_text()) if path.exists() else []
     people_path = base / "people.json"
     people = json.loads(people_path.read_text()) if people_path.exists() else {}
     return games, people

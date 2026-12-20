@@ -23,6 +23,7 @@ import itertools
 import json
 import math
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime, timezone
 
 import numpy as np
@@ -99,8 +100,10 @@ def rps(dist: np.ndarray, actual: int) -> float:
     return float(((cdf - obs) ** 2).sum())
 
 
-def run(games: list[dict], params: Params, evaluate: tuple[int, ...], quick: bool = False) -> dict:
-    state, naive = State(params), Naive()
+def run(games: list[dict], params: Params, evaluate: tuple[int, ...], quick: bool = False,
+        people: dict | None = None) -> dict:
+    state, naive = State(params, people), Naive()
+    daily: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(lambda: [0.0, 0]))  # loss, n
     rows: dict[str, list[tuple[float, float, float, int, int]]] = defaultdict(list)  # (model, naive, league, y, season)
     k_rows: list[tuple[np.ndarray, np.ndarray, int, int]] = []
     by_date: dict[str, list[dict]] = defaultdict(list)
@@ -124,12 +127,17 @@ def run(games: list[dict], params: Params, evaluate: tuple[int, ...], quick: boo
                         b = team["batters"][pid]
                         for i, (name, (stat, line)) in enumerate(BATTER_EVENTS.items()):
                             p = BatterForecast.over(getattr(fc, stat), line)
-                            rows[name].append((p, float(nv[i]), float(league_rate[i]), int(ACTUAL[stat](b) > line), season))
+                            y = int(ACTUAL[stat](b) > line)
+                            rows[name].append((p, float(nv[i]), float(league_rate[i]), y, season))
+                            daily[name][day][0] += logloss(p, y)
+                            daily[name][day][1] += 1
                     sp = team["starter"]
                     if quick or not sp or sp not in team["pitchers"]:
                         continue
                     dist = forecast_starter_k(state, sp, [pid for _, pid in lineup(opp)], g["venue"], season)
                     k_rows.append((dist, naive.k_dist(sp), team["pitchers"][sp]["so"], season))
+                    daily["starter_k"][day][0] += rps(dist, team["pitchers"][sp]["so"])
+                    daily["starter_k"][day][1] += 1
         for g in todays:
             state.add(g)
             naive.add(g)
@@ -152,7 +160,55 @@ def run(games: list[dict], params: Params, evaluate: tuple[int, ...], quick: boo
             "mean_k_model": round(float(np.mean([(d * np.arange(len(d))).sum() for d, *_ in k_rows])), 2),
             "mean_k_actual": round(float(np.mean([y for *_, y, _ in k_rows])), 2),
         }
+    for name, days in daily.items():
+        out[name]["daily"] = dict(days)  # plain dicts: results cross process boundaries
     return out
+
+
+def compare(new: dict, old: dict, draws: int = 2000) -> dict:
+    """Loss difference new - old per forecast (negative = new is better), 95% CI resampling days."""
+    out, rng = {}, np.random.default_rng(0)
+    for name in new:
+        a, b = new[name]["daily"], old[name]["daily"]
+        days = sorted(a)
+        diff = np.array([a[d][0] - b[d][0] for d in days])
+        n = np.array([a[d][1] for d in days], float)
+        pick = rng.integers(0, len(days), (draws, len(days)))
+        boot = diff[pick].sum(axis=1) / n[pick].sum(axis=1)
+        out[name] = [round(float(x), 5) for x in (diff.sum() / n.sum(), *np.percentile(boot, (2.5, 97.5)))]
+    return out
+
+
+def _variant(job: tuple[str, Params, tuple[int, ...]]) -> tuple[str, dict]:
+    name, params, evaluate = job
+    games, people = mlb_dataset.load([s for s in SEASONS if s <= max(evaluate)])
+    return name, run([g for g in games if g.get("type") == "R" and g.get("date")], params, evaluate, people=people)
+
+
+def platoon_study(out_path: str | None) -> None:
+    """Pick the own-split prior on TUNE, then compare v2 (platoon) with v1 on TEST, all other settings equal."""
+    off = Params(platoon=False)
+    options = {"v1": off, "league split": Params(),
+               **{f"own split, prior {k}": Params(platoon_prior=float(k)) for k in (500, 1500, 4000)}}
+    with ProcessPoolExecutor(3) as pool:  # half the server's cores: production runs there too
+        tune = dict(pool.map(_variant, [(k, p, TUNE) for k, p in options.items()]))
+        diffs = {k: compare(tune[k], tune["v1"]) for k in options if k != "v1"}
+        for k, d in diffs.items():
+            print(f"tune {k}: {d}", flush=True)
+        # mean over stats of the relative change in loss, so no stat's scale dominates
+        size = {s: sum(v[0] for v in r["daily"].values()) / sum(v[1] for v in r["daily"].values())
+                for s, r in tune["v1"].items()}
+        best = min(diffs, key=lambda k: np.mean([d[0] / size[s] for s, d in diffs[k].items()]))
+        print(f"chosen {best}", flush=True)
+        test = dict(pool.map(_variant, [("v1", off, TEST), ("v2", options[best], TEST)]))
+    result = compare(test["v2"], test["v1"])
+    for r in (*tune.values(), *test.values()):
+        for v in r.values():
+            v.pop("daily")
+    print(json.dumps({"v2_minus_v1": result, "v1": test["v1"], "v2": test["v2"]}), flush=True)
+    if out_path:
+        with open(out_path, "w") as fh:
+            json.dump({"tune": tune, "tune_diffs": diffs, "chosen": best, "test": test, "v2_minus_v1": result}, fh)
 
 
 def calibration(pairs: list[tuple[float, int]], bins: int = 5) -> list[dict]:
@@ -170,7 +226,7 @@ def calibration(pairs: list[tuple[float, int]], bins: int = 5) -> list[dict]:
 
 
 def main(out_path: str | None, quick: bool, environment: bool = True) -> None:
-    games, _ = mlb_dataset.load(SEASONS)
+    games, people = mlb_dataset.load(SEASONS)
     games = [g for g in games if g.get("type") == "R" and g.get("date")]
     print(f"loaded {len(games)} games", flush=True)
     grid = []
@@ -180,7 +236,7 @@ def main(out_path: str | None, quick: bool, environment: bool = True) -> None:
         tune_games = [g for g in games if g["season"] <= max(TUNE)]
         for values in itertools.product(*GRID.values()):
             p = Params(**dict(zip(GRID, values)), environment=environment)
-            res = run(tune_games, p, TUNE, quick=True)
+            res = run(tune_games, p, TUNE, quick=True, people=people)
             score = float(np.mean([res[e]["model"] for e in BATTER_EVENTS]))
             grid.append({**dict(zip(GRID, values)), "mean_log_loss": round(score, 5),
                          **{e: res[e]["model"] for e in BATTER_EVENTS}})
@@ -188,7 +244,9 @@ def main(out_path: str | None, quick: bool, environment: bool = True) -> None:
         best = min(grid, key=lambda r: r["mean_log_loss"])
         params = Params(**{k: best[k] for k in GRID}, environment=environment)
     print(f"chosen {params}", flush=True)
-    test = run(games, params, TEST)
+    test = run(games, params, TEST, people=people)
+    for v in test.values():
+        v.pop("daily")
     report = {"generated": datetime.now(timezone.utc).isoformat(), "params": params.__dict__, "grid": grid,
               "tune": list(TUNE), "test_seasons": list(TEST), "test": test}
     print(json.dumps({k: {m: v[m] for m in v if m != "calibration"} for k, v in test.items()}, indent=1), flush=True)
@@ -202,5 +260,9 @@ if __name__ == "__main__":
     ap.add_argument("--out")
     ap.add_argument("--quick", action="store_true", help="skip tuning; default Params")
     ap.add_argument("--no-env", action="store_true", help="v0 batter PA model (no game-environment mixture)")
+    ap.add_argument("--platoon", action="store_true", help="tune and test left/right matchups (v2) against v1")
     args = ap.parse_args()
-    main(args.out, args.quick, not args.no_env)
+    if args.platoon:
+        platoon_study(args.out)
+    else:
+        main(args.out, args.quick, not args.no_env)
