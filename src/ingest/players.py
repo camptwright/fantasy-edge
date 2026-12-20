@@ -51,10 +51,10 @@ STAT_COLUMNS = [
 ]
 
 
-async def ingest_players(db: AsyncSession) -> int:
-    nfl = _nflreadpy()
+async def ingest_players(db: AsyncSession, *, records=None) -> int:
+    if records is None:
+        records = _records(_nflreadpy().load_players())
     async with record_run(db, f"{SOURCE}:players") as run:
-        records = _records(nfl.load_players())
         known = set((await db.scalars(select(Player.gsis_id).where(Player.gsis_id.is_not(None)))).all())
         for record in records:
             gsis_id = record.get("gsis_id")

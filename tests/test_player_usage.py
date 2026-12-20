@@ -142,3 +142,31 @@ async def test_environment_is_point_in_time_and_same_source(db):
 
     # Before any line existed: absent, never a league-average default.
     assert await environments(db, [game.id], as_of=kickoff - timedelta(days=3)) == {}
+
+
+async def test_scheduled_refresh_adds_new_players_without_nflreadpy(db, monkeypatch):
+    """Production has no nflreadpy; the scheduled task must work from the release CSVs alone."""
+    import httpx
+    from sqlalchemy import select
+
+    from src.ingest import nflverse, players, usage
+    from src.models.identity import Player, PlayerExternalId
+
+    def missing():
+        raise RuntimeError("no nflreadpy in production")
+
+    for module in (nflverse, players, usage):
+        monkeypatch.setattr(module, "_nflreadpy", missing)
+
+    def respond(request):
+        text = ("gsis_id,display_name,position,espn_id,pfr_id\nnew-rookie,New Rookie,RB,9991234,RookNe00\n"
+                if "players.csv" in str(request.url) else "season,game_type\n")
+        return httpx.Response(200, text=text)
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(usage.httpx, "AsyncClient", lambda **kw: client(transport=httpx.MockTransport(respond)))
+    await usage.refresh_snap_counts(db, 2026)
+    player = await db.scalar(select(Player).where(Player.gsis_id == "new-rookie"))
+    assert player.full_name == "New Rookie" and player.sport == "nfl"
+    assert await db.scalar(select(PlayerExternalId.player_id).where(
+        PlayerExternalId.source == "espn_nfl", PlayerExternalId.external_id == "9991234")) == player.id

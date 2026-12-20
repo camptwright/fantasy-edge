@@ -98,12 +98,9 @@ def register_nfl_lab():
 @celery_app.task(name='fantasy.refresh_nfl_stats',soft_time_limit=1500,time_limit=1800)
 def refresh_nfl_stats():
     async def run():
-        from src.ingest.players import ingest_players
         from src.services.nfl_epa_feed import refresh
         now=datetime.now(timezone.utc);season=now.year if now.month>=3 else now.year-1
-        async with get_worker_db() as db:
-            await ingest_players(db)  # first: stats of players missing from our list are dropped
-            return await refresh(db,season)
+        async with get_worker_db() as db:return await refresh(db,season)
     return asyncio.run(run())
 
 

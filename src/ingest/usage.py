@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.ingest.identity import resolve_team
 from src.ingest.nflverse import _nflreadpy, _number, _records
+from src.ingest.players import ingest_players
 from src.ingest.runs import record_run
 from src.models.facts import Game, PlayerSnapCount
 from src.models.identity import Player
@@ -121,6 +122,8 @@ async def refresh_snap_counts(db: AsyncSession, season: int) -> dict[str, int]:
             response = await client.get(f"{RELEASES}/{path}")
             response.raise_for_status()
             frames[name] = list(csv.DictReader(io.StringIO(response.text)))
+    # First: snaps, stats and results of players missing from our list are dropped.
+    await ingest_players(db, records=frames["players"])
     records = [r for r in frames["snaps"] if str(r.get("season")) == str(season)
                and r.get("game_type") in ("REG", "POST")]
     written = await ingest_snap_counts(db, [season], records=records, players=frames["players"])
