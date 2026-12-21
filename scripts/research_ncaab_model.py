@@ -61,6 +61,7 @@ BLOWOUT_GRID = {  # blowout damping on top of the tuned v1 settings
     "blowout_cap": (None, 20.0, 30.0, 40.0), "blowout_slope": (0.0, 0.5),
 }
 POOL_SIZES = (10, 50, 250)
+POOL_TRUSTS = (1.0, 0.8, 0.6, 0.4)  # model weight vs seeds in the pool simulation
 PUBLIC_SEASONS = (2023, 2024, 2025, 2026)  # ESPN still serves Tournament Challenge pick rates for these
 GRID = {
     "prior_games": (2.0, 4.0, 8.0),
@@ -357,16 +358,23 @@ def fit_standin(cases: list[tuple[nb.Bracket, Ratings, dict[str, list[float]]]])
     return float(res.x[0]), float(res.x[1]), math.sqrt(res.fun)
 
 
-def pool_backtest(tb, real: dict[int, dict[str, list[float]]], names: dict[str, str]):
+def pool_backtest(tb, real: dict[int, dict[str, list[float]]], names: dict[str, str], trust: float = 1.0):
+    """Pools with the simulation's odds shrunk toward seeds (``ncaab_pool.shrink``); the seed slope
+    for each season is fitted on the other seasons."""
     cases = {}
     for s, (bracket, results, _) in tb["brackets"].items():
         cases[s] = (resolve_first_four(bracket, results), tb["ratings"][s], results)
     a, b, rmse = fit_standin([(cases[s][0], cases[s][1], real[s]) for s in real if s in cases])
     print(f"public stand-in: seed {a:.3f} net {b:.3f} rmse {rmse:.4f}", flush=True)
-    per_season, gains = {}, {n: defaultdict(list) for n in POOL_SIZES}
+    seeds = {s: tb["brackets"][s][0].seeds for s in cases}  # unresolved bracket: First Four losers too
+    seed_games = {s: [(seeds[s][w], seeds[s][lo], 1) for w, lo in res] for s, (_, _, res) in cases.items()}
+    per_season, gains, game_ll = {}, {n: defaultdict(list) for n in POOL_SIZES}, []
     for s, (bracket, ratings, results) in sorted(cases.items()):
         public = real.get(s) or standin_rates(bracket, ratings, a, b)
-        pool = ncaab_pool.Pool(bracket, ratings.win_prob, public, sims=10000, opponents=4000, seed=s, names=names)
+        beta = seed_beta([t for ss, ts in seed_games.items() if ss != s for t in ts])
+        p = ncaab_pool.shrink(ratings.win_prob, seeds[s], trust, beta)
+        game_ll += [-math.log(p(w, lo)) for w, lo in results]
+        pool = ncaab_pool.Pool(bracket, p, public, sims=10000, opponents=4000, seed=s, names=names)
         actual = pool.actual_slots(nb.actual_winners(bracket, results))
         row = {"public": "espn" if s in real else "stand-in",
                "champion": pool.labels[actual[62]] if actual[62] >= 0 else None,
@@ -393,7 +401,9 @@ def pool_backtest(tb, real: dict[int, dict[str, list[float]]], names: dict[str, 
                        **{f"{k}_{sub}": mean(k, sub) for k in ("optimised", "max_points") for sub in ("expected_win", "realised_win")},
                        "espn_seasons_realised": {k: mean(k, "realised_win", True) for k in ("optimised", "max_points")},
                        "optimised_minus_max_points_ci": cluster_ci({k: np.array(v) for k, v in gains[n].items()})}
-    return {"standin": {"seed": round(a, 3), "net": round(b, 3), "rmse": round(rmse, 4)},
+    return {"trust": trust, "tournament_game_log_loss": round(float(np.mean(game_ll)), 4),
+            "seed_beta_all": round(seed_beta([t for ts in seed_games.values() for t in ts]), 3),
+            "standin": {"seed": round(a, 3), "net": round(b, 3), "rmse": round(rmse, 4)},
             "summary": summary_, "seasons": per_season}
 
 
@@ -450,7 +460,12 @@ async def main(out_path: str | None, quick: bool, blowout: bool = False) -> None
     # Diagnostic only: is the model over- or under-confident in March relative to the season-fitted sigma?
     tourney_sigma = round(fit_sigma(tb["tourney_margins"]), 2)
     totals = {name: sum(s[name]["points"] for s in tb["seasons"].values()) for name in ("model", "seed", "elo")}
-    pools = pool_backtest(tb, await public_picks(espn), names)
+    real = await public_picks(espn)
+    pools = {str(t): pool_backtest(tb, real, names, t) for t in POOL_TRUSTS}
+    for t, pb in pools.items():
+        print(f"pools trust {t}: game log loss {pb['tournament_game_log_loss']} " + " ".join(
+            f"N={n} est {v['optimised_expected_win']:.3f} real {v['optimised_realised_win']:.3f}"
+            for n, v in pb["summary"].items()), flush=True)
 
     today = datetime.now(timezone.utc).astimezone(EASTERN).date()
     live = fit(seasons[current], today + timedelta(days=1), params, pm.get(current))
@@ -472,7 +487,7 @@ async def main(out_path: str | None, quick: bool, blowout: bool = False) -> None
     }
     print(json.dumps({k: report[k] for k in ("tournament_games", "tournament_games_with_line",
                                               "advancement_brier", "bracket_points_total", "tournament_sigma")}, indent=1), flush=True)
-    print(json.dumps({"standin": pools["standin"], "summary": pools["summary"]}, indent=1), flush=True)
+
     print(json.dumps(report["current"], indent=1), flush=True)
     if out_path:
         with open(out_path, "w") as fh:

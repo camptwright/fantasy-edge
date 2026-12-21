@@ -323,8 +323,30 @@ high (10 others: 25.5% estimated vs 21.1% realised; 50: 7.4% vs 3.1%; 250:
 2.4% vs 0.0%). The simulation treats the model's probabilities as true, so
 it overrates its edge over the public, most in big pools. Possible fix
 before March: shrink the simulated probabilities toward seed or market odds,
-then check the estimate against the realised share. Until then, treat the
-printed P(win) as an upper bound.
+then check the estimate against the realised share.
+
+**Fix (same day): the pool simulation shrinks toward seeds.** The simulated
+odds use trust x model log-odds + (1 - trust) x seed log-odds
+(`ncaab_pool.shrink`, seed slope 0.15). In the backtest, each season's slope
+was fitted on the other seasons. Sweep over all 16 seasons (`research_ncaab_model.py
+--quick`, section `pools`), optimised entry:
+
+| Trust | Tournament game log loss | 10 others: est / real | 50 others: est / real | 250 others: est / real |
+| --- | --- | --- | --- | --- |
+| 1.0 (old) | 0.5518 | 25.5% / 21.1% | 7.4% / 3.0% | 2.4% / 0.0% |
+| **0.8 (chosen)** | 0.5528 | 22.8% / 20.5% | 6.1% / 5.0% | 1.9% / 0.0% |
+| 0.6 | 0.5558 | 20.5% / 24.7% | 5.1% / 2.5% | 1.5% / 0.0% |
+| 0.4 | 0.5609 | 18.8% / 24.2% | 4.4% / 0.2% | 1.5% / 0.0% |
+
+0.8 brings the estimate closest to the realised share in 10- and 50-entry
+pools for a game log-loss cost of 0.001. Seed odds add nothing to single games,
+so the gain is only in the selection effect. Caveats: one champion per
+season makes the realised share noisy (standard error about 6 points at 10
+others, 3 at 50), so the original gap was itself within noise. No setting
+fixes big pools, where the estimate stays about 2% against 0 wins in 16
+seasons; treat P(win) for pools over about 50 entries as an upper bound.
+2026 dry run after the change: same picks (Michigan), P(win) 12.2% -> 10.9%
+in a 26-entry pool.
 
 ### Tried and rejected: blowout damping (2026-12-18)
 

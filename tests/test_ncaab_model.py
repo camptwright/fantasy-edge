@@ -311,3 +311,11 @@ def test_pinnacle_probability_prefers_the_moneyline():
     assert pinnacle_probability(-150, 130, -3.5) == pytest.approx(remove_vig_two_way(-150, 130)[0])
     assert pinnacle_probability(None, 130, -3.5) == pytest.approx(normal_cdf(3.5 / MARKET_SIGMA))
     assert pinnacle_probability(None, None, None) is None
+
+
+def test_shrink_blends_model_and_seed_log_odds():
+    seeds = {"a": 1, "b": 16, "c": 8, "d": 9}
+    model = lambda x, y: 0.9  # noqa: E731
+    assert ncaab_pool.shrink(model, seeds, trust=1.0)("a", "b") == pytest.approx(0.9)
+    assert ncaab_pool.shrink(model, seeds, trust=0.0, beta=0.2)("a", "b") == pytest.approx(1 / (1 + math.exp(-3.0)))
+    assert 0.5 < ncaab_pool.shrink(model, seeds, trust=0.5)("c", "d") < 0.9

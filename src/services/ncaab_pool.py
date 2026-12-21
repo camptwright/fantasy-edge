@@ -47,6 +47,8 @@ NODE_ROUND = np.repeat(np.arange(1, 7), [32, 16, 8, 4, 2, 1])
 LEVERAGES = (0.0, 0.5, 1.0)
 MAX_CHAMPIONS = 16
 FLOOR = 1e-4  # public rate floor when tilting by p / public
+SEED_BETA = 0.15  # logistic slope per seed of gap, fitted on 2010-2026 tournament games
+TRUST = 0.8  # model weight in the pool simulation; chosen 2026-12-21 so estimated P(win) matches realised (research_ncaab_model.py)
 
 
 # ------------------------------------------------------------ public picks
@@ -168,6 +170,17 @@ def first_place_share(p_lt: np.ndarray, p_eq: np.ndarray, n: int) -> np.ndarray:
     hi = p_lt + p_eq
     safe = np.where(p_eq > 0, p_eq, 1.0)
     return np.where(p_eq > 0, (hi ** (n + 1) - p_lt ** (n + 1)) / ((n + 1) * safe), p_lt**n)
+
+
+def shrink(p: WinProb, seeds: dict[str, int], trust: float = TRUST, beta: float = SEED_BETA) -> WinProb:
+    """P(a beats b) with the model's log-odds pulled toward seed odds: trust * model + (1 - trust) * seed.
+    The chosen bracket is where the model disagrees most with the public, which is where it is most
+    often wrong, so simulating from the raw model overstates P(win)."""
+    def blended(a: str, b: str) -> float:
+        pm = min(max(p(a, b), 1e-6), 1 - 1e-6)
+        x = trust * np.log(pm / (1 - pm)) + (1 - trust) * beta * (seeds[b] - seeds[a])
+        return float(1 / (1 + np.exp(-x)))
+    return blended
 
 
 # -------------------------------------------------------------------- pool

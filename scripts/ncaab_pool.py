@@ -45,7 +45,7 @@ async def main(season: int | None, as_of: date | None, pool_size: int, sims: int
         raise SystemExit(f"teams not in the database: {missing}")
     bracket = nb.build([(region, {by_espn[c]: seed for c, seed in teams_.items()}) for region, teams_ in challenge.regions])
     public = {by_espn[c]: r for c, r in challenge.rates.items()}
-    pool = ncaab_pool.Pool(bracket, ratings.win_prob, public, sims=sims, names=names)
+    pool = ncaab_pool.Pool(bracket, ncaab_pool.shrink(ratings.win_prob, bracket.seeds), public, sims=sims, names=names)
     best, chalk, entries = pool.optimise(pool_size)
 
     print(f"{season} tournament, ratings as of {ratings.as_of}, pool of {pool_size + 1} entries "
