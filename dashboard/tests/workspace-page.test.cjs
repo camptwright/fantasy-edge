@@ -45,7 +45,7 @@ async function page(tool, status='snapshot_available', view='fantasy', extra={})
       return path.includes('/view?') ? overview : path.endsWith('/leagues') ? {items:[{league_id:'a',name:'My league',platform:'sleeper',sport:'nfl'}]} : {source_generated_at:'2026-10-28T12:00:00Z'};
     }};
     if(id==='@/components/SnapshotWindow') return {SnapshotWindow:({children})=>children,SnapshotRetry:({everyMs})=>React.createElement('p',{'data-retry':'auto','data-every-ms':everyMs})};
-    if(id.startsWith('@/components/')) return fake();
+    if(id.startsWith('@/components/') && !id.startsWith('@/components/ui/')) return fake();
     return require(id);
   });
   return {html:renderToStaticMarkup(await resolveServerPanels(await module.default({searchParams:Promise.resolve({tool,view,league:'a',...extra})}))),calls};
@@ -96,7 +96,7 @@ test('secondary reads start alongside overview and cannot block primary page or 
     }};
     if(id==='next/link') return {default:({children,...props})=>React.createElement('a',{href:props.href},children)};
     if(id==='@/components/IntentLink') return {IntentLink:({children,...props})=>React.createElement('a',{href:props.href},children)};
-    if(id.startsWith('@/components/')) return fake();
+    if(id.startsWith('@/components/') && !id.startsWith('@/components/ui/')) return fake();
     return require(id);
   });
   const pending=module.default({searchParams:Promise.resolve({view:'fantasy',tool:'trade',league:'a'})});

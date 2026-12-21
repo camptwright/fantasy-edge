@@ -10,6 +10,6 @@ export default async function Results({searchParams}:{searchParams:Promise<{offs
  {Object.entries(q.counts).map(([k,v])=><p key={k}>{k.replaceAll("_"," ")}: {v}</p>)}
  <nav className="flex gap-4">{offset>0&&<a href={`/experimental/results?offset=${Math.max(0,offset-200)}`}>Previous</a>}{q.next_offset!=null&&<a href={`/experimental/results?offset=${q.next_offset}`}>Next</a>}</nav>
  {q.truncated&&<p>Showing up to 200 items from offset {offset}; counts cover the complete snapshot.</p>}
- {q.items.map(r=><article className="rounded border border-slate-700 p-3" key={`${r.game_id}:${r.player_id}:${r.stat}`}><h2>{r.name} · {r.sport.toUpperCase()} · {r.stat.replaceAll("_"," ")}</h2><p>{r.reason.replaceAll("_"," ")} · {r.action.replaceAll("_"," ")}</p><p className="text-xs text-slate-400">Game: {r.game_id} · Next provider retry: {r.next_retry_at||"not tracked"}</p></article>)}</>}
+ {q.items.map(r=><article className="rounded-sm border border-slate-700 p-3" key={`${r.game_id}:${r.player_id}:${r.stat}`}><h2>{r.name} · {r.sport.toUpperCase()} · {r.stat.replaceAll("_"," ")}</h2><p>{r.reason.replaceAll("_"," ")} · {r.action.replaceAll("_"," ")}</p><p className="text-xs text-slate-400">Game: {r.game_id} · Next provider retry: {r.next_retry_at||"not tracked"}</p></article>)}</>}
  </main>;
 }

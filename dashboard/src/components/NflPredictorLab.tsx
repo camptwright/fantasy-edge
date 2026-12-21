@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Metrics = { n: number; accuracy: number; brier: number; log_loss: number };
 type TeamFeatures = { elo: number; sample: number; games: number; scored: number; allowed: number; margin: number; win_rate: number; rest: number; last_game: string | null };
@@ -51,12 +55,12 @@ export function NflPredictorLab({ data }: { data: LabData }) {
         <h2 className="px-2 py-3 text-sm font-semibold">Upcoming slate <span className="ml-2 text-slate-500">{data.games.length}</span></h2>
         <p className="mb-3 px-2 text-xs text-slate-500">Next 14 days · times Central</p>
         <div className="max-h-[620px] space-y-2 overflow-y-auto">
-          {data.games.map(g => <button key={g.id} onClick={() => setSelected(g.id)} aria-pressed={game?.id === g.id}
+          {data.games.map(g => <Button variant="plain" size="none" key={g.id} onClick={() => setSelected(g.id)} aria-pressed={game?.id === g.id}
             className={`w-full rounded-lg border p-3 text-left transition-colors ${game?.id === g.id ? "border-emerald-500/60 bg-emerald-500/10" : "border-slate-800 hover:bg-slate-800/50"}`}>
             <span className="block text-xs text-slate-500">Week {g.week ?? "TBD"}</span>
             <span className="my-1 block font-semibold">{g.away} <span className="text-slate-500">@</span> {g.home}</span>
             <span className="block text-xs text-slate-400">{when(g.game_time)}</span>
-          </button>)}
+          </Button>)}
           {!data.games.length && <p className="p-3 text-sm text-slate-400">No upcoming NFL fixtures are available.</p>}
         </div>
       </aside>
@@ -79,11 +83,11 @@ export function NflPredictorLab({ data }: { data: LabData }) {
               </div>
               <p className="mt-3 text-sm text-slate-400">Model lean: <span className="text-slate-100">{game.home_probability! >= .5 ? game.home_name : game.away_name}</span>. Elo reference: {game.home} {pct(game.baseline_home_probability!)}.</p>
             </div>
-            <div className="overflow-x-auto"><table className="w-full text-sm">
+            <div className="overflow-x-auto"><Table className="w-full text-sm">
               <caption className="mb-3 text-left text-xs uppercase tracking-wider text-slate-500">Pregame inputs · comparison, not causal attribution</caption>
-              <thead><tr className="text-slate-400"><th className="py-2 text-left font-normal">Feature</th><th className="text-right font-normal">{game.away}</th><th className="text-right font-normal">{game.home}</th></tr></thead>
-              <tbody>{comparisons.map(c => <tr key={c.key} className="border-t border-slate-800"><td className="py-3 text-slate-400">{c.label}</td><td className="text-right font-mono">{c.format(game.away_features![c.key] as number)}</td><td className="text-right font-mono">{c.format(game.home_features![c.key] as number)}</td></tr>)}</tbody>
-            </table></div>
+              <TableHeader><TableRow className="text-slate-400"><TableHead className="py-2 text-left font-normal">Feature</TableHead><TableHead className="text-right font-normal">{game.away}</TableHead><TableHead className="text-right font-normal">{game.home}</TableHead></TableRow></TableHeader>
+              <TableBody>{comparisons.map(c => <TableRow key={c.key} className="border-t border-slate-800"><TableCell className="py-3 text-slate-400">{c.label}</TableCell><TableCell className="text-right font-mono">{c.format(game.away_features![c.key] as number)}</TableCell><TableCell className="text-right font-mono">{c.format(game.home_features![c.key] as number)}</TableCell></TableRow>)}</TableBody>
+            </Table></div>
             <p className="text-xs leading-relaxed text-slate-500">Rolling history carries across seasons; Elo regresses one-third toward average each offseason. Injuries, starting quarterbacks, weather and betting prices are not model inputs. This is not a betting recommendation or an exact-score model.</p>
           </div> : <p className="p-7 text-amber-200">Prediction withheld: kickoff or historical team coverage is missing.</p>}
         </>}
@@ -93,16 +97,16 @@ export function NflPredictorLab({ data }: { data: LabData }) {
     {evaluation && <section className="rounded-xl border border-slate-800 p-5 sm:p-7">
       <h2 className="text-xl font-semibold">Does it beat the simple model?</h2>
       <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">A regularized logistic model is fitted on earlier seasons only, then tested on the entire next season. Team features update using prior-day results. These are retrospective tests on today’s corrected history, not a prospective accuracy claim.</p>
-      <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[550px] text-sm">
-        <thead><tr className="text-left text-slate-500">{["Test season","Games","Model accuracy","Elo accuracy","Model Brier","Elo Brier"].map(v => <th className="pb-3 font-normal" key={v}>{v}</th>)}</tr></thead>
-        <tbody>{evaluation.seasons.map(r => <tr key={r.season} className="border-t border-slate-800"><td className="py-3">{r.season}</td><td>{r.candidate.n}</td><td>{pct(r.candidate.accuracy)}</td><td>{pct(r.elo.accuracy)}</td><td className="font-mono">{r.candidate.brier.toFixed(4)}</td><td className="font-mono">{r.elo.brier.toFixed(4)}</td></tr>)}</tbody>
-      </table></div>
+      <div className="mt-5 overflow-x-auto"><Table className="w-full min-w-[550px] text-sm">
+        <TableHeader><TableRow className="text-left text-slate-500">{["Test season","Games","Model accuracy","Elo accuracy","Model Brier","Elo Brier"].map(v => <TableHead className="pb-3 font-normal" key={v}>{v}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{evaluation.seasons.map(r => <TableRow key={r.season} className="border-t border-slate-800"><TableCell className="py-3">{r.season}</TableCell><TableCell>{r.candidate.n}</TableCell><TableCell>{pct(r.candidate.accuracy)}</TableCell><TableCell>{pct(r.elo.accuracy)}</TableCell><TableCell className="font-mono">{r.candidate.brier.toFixed(4)}</TableCell><TableCell className="font-mono">{r.elo.brier.toFixed(4)}</TableCell></TableRow>)}</TableBody>
+      </Table></div>
       <p className="mt-4 text-sm text-amber-200">{evaluation.candidate.brier < evaluation.elo.brier ? "The candidate has a lower pooled Brier score in this retrospective sample. That alone does not qualify it for promotion." : "The candidate does not beat Elo on pooled Brier score. It remains experimental; the production model is unchanged."}</p>
-      <details className="mt-5 rounded-lg bg-slate-900 p-4"><summary className="cursor-pointer text-sm">Probability reliability & validation details</summary>
+      <Collapsible className="mt-5 rounded-lg bg-slate-900 p-4"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer text-sm"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Probability reliability & validation details</CollapsibleTrigger><CollapsibleContent>
         <p className="mt-3 text-xs text-slate-400">Home-win probability buckets. Small buckets are noisy. Ties are excluded from binary evaluation but count as half a win when updating history. Preseason is excluded; playoffs are included. No random train/test split, future score, closing line or final-season aggregate is used as an input.</p>
-        <div className="mt-3 overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left text-slate-500"><th>Bucket</th><th>Games</th><th>Mean prediction</th><th>Observed wins</th></tr></thead><tbody>{evaluation.reliability.map(r => <tr key={r.range}><td className="py-2">{r.range}</td><td>{r.n}</td><td>{pct(r.predicted)}</td><td>{pct(r.observed)}</td></tr>)}</tbody></table></div>
+        <div className="mt-3 overflow-x-auto"><Table className="w-full text-sm"><TableHeader><TableRow className="text-left text-slate-500"><TableHead>Bucket</TableHead><TableHead>Games</TableHead><TableHead>Mean prediction</TableHead><TableHead>Observed wins</TableHead></TableRow></TableHeader><TableBody>{evaluation.reliability.map(r => <TableRow key={r.range}><TableCell className="py-2">{r.range}</TableCell><TableCell>{r.n}</TableCell><TableCell>{pct(r.predicted)}</TableCell><TableCell>{pct(r.observed)}</TableCell></TableRow>)}</TableBody></Table></div>
         <p className="mt-3 text-xs text-slate-500">Pooled log loss: model {evaluation.candidate.log_loss.toFixed(4)} · Elo {evaluation.elo.log_loss.toFixed(4)}. Training-only home-win-rate baseline: Brier {evaluation.home_prior.brier.toFixed(4)}.</p>
-      </details>
+      </CollapsibleContent></Collapsible>
     </section>}
     <footer className="text-xs leading-relaxed text-slate-500">
       Recipe: regularized logistic regression · artifact {data.version || "unavailable"} · {data.new_results_applied ?? 0} newer finalized games applied to team features. Retraining is manual; no automatic promotion.<br />

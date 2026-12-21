@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import { american, bookLabel, percent, signedPct, statLabel, type Parlay, type ParlayResult } from "@/lib/props";
+import { Button } from "@/components/ui/button";
+import { NativeSelect, Textarea } from "@/components/ui/form-controls";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const EXAMPLES = ["Safe 3-leg parlay, overs only", "4 leg value parlay on receivers", "Same-game parlay for the Chiefs game", "2 leg unders on rushing yards"];
 const STATUS: Record<string, string> = {
@@ -60,20 +63,20 @@ export function ParlayGenerator({ sport, books }: { sport: string; books: string
     } catch (e) { setError(e instanceof Error ? e.message : "Generator unavailable"); } finally { setBusy(false); }
   }
   return <section aria-label="Parlay generator" className="rounded-xl border border-slate-800 bg-slate-900/40 p-4">
-    <h2 className="text-lg font-semibold">AI parlay generator <span className="ml-1 rounded bg-violet-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-violet-300">Local model</span></h2>
+    <h2 className="text-lg font-semibold">AI parlay generator <span className="ml-1 rounded-sm bg-violet-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-violet-300">Local model</span></h2>
     <p className="mt-1 text-sm text-slate-400">Describe the parlay. A model running on this server reads the request; the optimizer picks the legs at one book and prices them against the consensus.</p>
     <form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); void run(); }}>
-      <textarea value={prompt} onChange={e => setPrompt(e.target.value)} maxLength={500} rows={2} aria-label="Describe your parlay"
+      <Textarea variant="plain" value={prompt} onChange={e => setPrompt(e.target.value)} maxLength={500} rows={2} aria-label="Describe your parlay"
         placeholder="e.g. safe 3 leg parlay with Bills receivers, overs only" className="block w-full rounded-lg border border-slate-700 bg-slate-950 p-3 text-sm" />
-      <div className="flex flex-wrap gap-2">{EXAMPLES.map(x => <button key={x} type="button" onClick={() => { setPrompt(x); void run(x); }} disabled={busy}
-        className="min-h-9 rounded-full border border-slate-700 px-3 text-xs text-slate-300 hover:border-violet-400">{x}</button>)}</div>
+      <div className="flex flex-wrap gap-2">{EXAMPLES.map(x => <Button variant="plain" size="none" key={x} type="button" onClick={() => { setPrompt(x); void run(x); }} disabled={busy}
+        className="min-h-9 rounded-full border border-slate-700 px-3 text-xs text-slate-300 hover:border-violet-400">{x}</Button>)}</div>
       <div className="flex flex-wrap items-end gap-3 text-xs text-slate-400">
-        <label>Legs<select value={legs} onChange={e => setLegs(e.target.value)} className={select}><option value="">From text (3)</option>{[2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
-        <label>Style<select value={mode} onChange={e => setMode(e.target.value)} className={select}><option value="">From text (value)</option><option value="value">Value</option><option value="balanced">Balanced</option><option value="safe">Safe</option></select></label>
-        <label>Side<select value={side} onChange={e => setSide(e.target.value)} className={select}><option value="">From text (any)</option><option value="over">Overs</option><option value="under">Unders</option></select></label>
-        <label>Book<select value={book} onChange={e => setBook(e.target.value)} className={select}><option value="">Best of all</option>{books.map(b => <option key={b} value={b}>{bookLabel(b)}</option>)}</select></label>
-        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-300"><input type="checkbox" checked={sameGame} onChange={e => setSameGame(e.target.checked)} className="h-4 w-4" />Same-game legs</label>
-        <button disabled={busy} className="min-h-10 rounded-lg bg-violet-500 px-4 text-sm font-semibold text-slate-950 hover:bg-violet-400 disabled:bg-slate-800 disabled:text-slate-500">{busy ? "Building…" : "Generate"}</button>
+        <label>Legs<NativeSelect variant="plain" value={legs} onChange={e => setLegs(e.target.value)} className={select}><option value="">From text (3)</option>{[2, 3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</NativeSelect></label>
+        <label>Style<NativeSelect variant="plain" value={mode} onChange={e => setMode(e.target.value)} className={select}><option value="">From text (value)</option><option value="value">Value</option><option value="balanced">Balanced</option><option value="safe">Safe</option></NativeSelect></label>
+        <label>Side<NativeSelect variant="plain" value={side} onChange={e => setSide(e.target.value)} className={select}><option value="">From text (any)</option><option value="over">Overs</option><option value="under">Unders</option></NativeSelect></label>
+        <label>Book<NativeSelect variant="plain" value={book} onChange={e => setBook(e.target.value)} className={select}><option value="">Best of all</option>{books.map(b => <option key={b} value={b}>{bookLabel(b)}</option>)}</NativeSelect></label>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-300"><Checkbox checked={sameGame} onCheckedChange={setSameGame} />Same-game legs</label>
+        <Button variant="plain" size="none" type="submit" disabled={busy} className="min-h-10 rounded-lg bg-violet-500 px-4 text-sm font-semibold text-slate-950 hover:bg-violet-400 disabled:bg-slate-800 disabled:text-slate-500">{busy ? "Building…" : "Generate"}</Button>
       </div>
     </form>
     {error && <p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}

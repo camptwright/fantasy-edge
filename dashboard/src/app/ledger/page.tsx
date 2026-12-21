@@ -1,6 +1,9 @@
 import {LedgerTools} from "./view";
 import {LedgerSlip,type QuoteDraft} from "./slip";
 import {ReceiptImport} from "./receipts";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 export const dynamic="force-dynamic";
 type Exposure={gross:string;sport:Record<string,string>;book:Record<string,string>};
 const tile="rounded-xl border border-slate-800 bg-slate-900/60 p-4";
@@ -28,15 +31,15 @@ export default async function Page({searchParams}:{searchParams:Promise<{quote?:
       <p className="rounded-xl border border-amber-700/50 bg-amber-500/5 p-4 text-sm text-amber-100">Verified CLV requires reviewed matching receipt/quote rules AND evidence of an official closing price. Other observations remain labeled proxies. CLV here means same-line decimal-price improvement, not no-vig expected return.</p>
       <section aria-label="Entries"><h2 className="text-lg font-semibold">Entries</h2>
         {!items.length?<p className="mt-2 text-sm text-slate-400">No bets recorded. Recommendations are not wagers.</p>:
-        <div className="workspace-scrollbar mt-3 overflow-x-auto rounded-xl border border-slate-800"><table className="w-full min-w-[46rem] text-sm">
-          <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>{["Bet","Mode","Stake","Status","Profit","Closing"].map(h=><th key={h} scope="col" className="px-3 py-2 text-left font-medium">{h}</th>)}</tr></thead>
-          <tbody>{items.map(b=><tr key={b.id} className="border-t border-slate-800/70 align-top">
-            <td className="px-3 py-2">{String(b.terms.book)} · {String(b.terms.market)} · {String(b.terms.side)}{b.terms.line!=null?` ${String(b.terms.line)}`:""}
-              <details className="mt-1 text-[11px] text-slate-500"><summary className="cursor-pointer">Frozen evidence</summary><p className="break-all">{b.id}</p><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({terms:b.terms,closing:b.closing},null,2)}</pre></details></td>
-            <td className="px-3 py-2 capitalize">{b.mode}</td><td className="px-3 py-2 tabular-nums">{b.currency} {b.stake}</td>
-            <td className="px-3 py-2 capitalize">{b.settlement.status}</td><td className="px-3 py-2 tabular-nums">{b.settlement.profit??"pending"}</td>
-            <td className="px-3 py-2 text-xs">{b.closing.status.replaceAll("_"," ")}{b.closing.price_american!=null?` · ${b.closing.price_american}`:""}{b.closing.clv_percent!=null?` · CLV ${b.closing.clv_percent}%`:""}</td>
-          </tr>)}</tbody></table></div>}
+        <div className="workspace-scrollbar mt-3 overflow-x-auto rounded-xl border border-slate-800"><Table className="w-full min-w-184 text-sm">
+          <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>{["Bet","Mode","Stake","Status","Profit","Closing"].map(h=><TableHead key={h} scope="col" className="px-3 py-2 text-left font-medium">{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{items.map(b=><TableRow key={b.id} className="border-t border-slate-800/70 align-top">
+            <TableCell className="px-3 py-2">{String(b.terms.book)} · {String(b.terms.market)} · {String(b.terms.side)}{b.terms.line!=null?` ${String(b.terms.line)}`:""}
+              <Collapsible className="mt-1 text-[11px] text-slate-500"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Frozen evidence</CollapsibleTrigger><CollapsibleContent><p className="break-all">{b.id}</p><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({terms:b.terms,closing:b.closing},null,2)}</pre></CollapsibleContent></Collapsible></TableCell>
+            <TableCell className="px-3 py-2 capitalize">{b.mode}</TableCell><TableCell className="px-3 py-2 tabular-nums">{b.currency} {b.stake}</TableCell>
+            <TableCell className="px-3 py-2 capitalize">{b.settlement.status}</TableCell><TableCell className="px-3 py-2 tabular-nums">{b.settlement.profit??"pending"}</TableCell>
+            <TableCell className="px-3 py-2 text-xs">{b.closing.status.replaceAll("_"," ")}{b.closing.price_american!=null?` · ${b.closing.price_american}`:""}{b.closing.clv_percent!=null?` · CLV ${b.closing.clv_percent}%`:""}</TableCell>
+          </TableRow>)}</TableBody></Table></div>}
       </section>
       <section aria-label="Exposure and controls"><h2 className="text-lg font-semibold">Exposure and controls</h2>
         <p className="mt-1 text-sm text-slate-400">{Object.keys(data.policies).length?"Saved stake limits apply; unset dimensions have no limit.":"Unconfigured — no bankroll or stake limits have been assumed."} Actual and paper stakes are separate; related bets are not netted.</p>
@@ -44,11 +47,11 @@ export default async function Page({searchParams}:{searchParams:Promise<{quote?:
         <ul className="mt-3 grid gap-3 md:grid-cols-2">{Object.entries(data.exposure).flatMap(([currency,modes])=>Object.entries(modes).map(([mode,e])=><li key={currency+mode} className={tile}>
           <p className="flex justify-between text-sm"><span className="capitalize">{mode} · {currency}</span><span className="font-semibold tabular-nums">{e.gross} open</span></p>
           <p className="mt-1 text-xs text-slate-500">{Object.entries(e.sport).map(([k,v])=>`${k.toUpperCase()} ${v}`).join(" · ")||"—"} · {Object.entries(e.book).map(([k,v])=>`${k} ${v}`).join(" · ")}</p></li>))}</ul>}
-        {!!Object.keys(data.policies).length&&<details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer">Saved limits</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(data.policies,null,2)}</pre></details>}
+        {!!Object.keys(data.policies).length&&<Collapsible className="mt-2 text-xs text-slate-400"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Saved limits</CollapsibleTrigger><CollapsibleContent><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(data.policies,null,2)}</pre></CollapsibleContent></Collapsible>}
       </section>
-      <details className="rounded-xl border border-slate-800 p-4"><summary className="min-h-11 cursor-pointer font-medium">Import receipts</summary><ReceiptImport/></details>
-      <details className="rounded-xl border border-slate-800 p-4"><summary className="min-h-11 cursor-pointer font-medium">Advanced manual entry, settlements and limits</summary><LedgerTools/></details>
+      <Collapsible className="rounded-xl border border-slate-800 p-4"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none min-h-11 cursor-pointer font-medium"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Import receipts</CollapsibleTrigger><CollapsibleContent><ReceiptImport/></CollapsibleContent></Collapsible>
+      <Collapsible className="rounded-xl border border-slate-800 p-4"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none min-h-11 cursor-pointer font-medium"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Advanced manual entry, settlements and limits</CollapsibleTrigger><CollapsibleContent><LedgerTools/></CollapsibleContent></Collapsible>
     </>}
-    <details className="text-sm text-slate-400"><summary className="min-h-11 cursor-pointer">Closing verification coverage and requirements</summary><pre className="whitespace-pre-wrap text-xs">{JSON.stringify(evidence,null,2)}</pre></details>
+    <Collapsible className="text-sm text-slate-400"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none min-h-11 cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Closing verification coverage and requirements</CollapsibleTrigger><CollapsibleContent><pre className="whitespace-pre-wrap text-xs">{JSON.stringify(evidence,null,2)}</pre></CollapsibleContent></Collapsible>
   </main>;
 }

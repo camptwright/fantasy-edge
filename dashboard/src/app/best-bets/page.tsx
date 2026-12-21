@@ -225,7 +225,7 @@ export default async function BestBetsPage({
                   )}
                   +{opp.edgePercent.toFixed(1)}%
                 </p>
-                <Link href={opp.ledgerUrl} className="mt-2 inline-block rounded border border-slate-600 px-2 py-1 text-xs text-emerald-300">Log / paper bet</Link>
+                <Link href={opp.ledgerUrl} className="mt-2 inline-block rounded-sm border border-slate-600 px-2 py-1 text-xs text-emerald-300">Log / paper bet</Link>
               </div>
             </li>
           ))}

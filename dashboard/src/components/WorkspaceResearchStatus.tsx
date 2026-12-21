@@ -1,4 +1,6 @@
 import type { FantasyResearch } from '@/lib/workspace-api.generated';
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 export function WorkspaceResearchStatus({ research }: { research?: FantasyResearch }) {
   if (!research) return null;
@@ -13,7 +15,7 @@ export function WorkspaceResearchStatus({ research }: { research?: FantasyResear
         {value.requested_weeks.length > 0 && <p className="mt-1 text-sm">Requested weeks: {value.requested_weeks.join(', ')}</p>}
         {value.status !== 'unavailable' && <p className="mt-1 text-sm">New captures in last run: {value.new_captures}</p>}
         {value.counts.length > 0 && <ul className="mt-2 text-sm text-slate-300">{value.counts.map(row => <li key={row.reason}>{row.reason.replaceAll('_', ' ')}: {row.count}</li>)}</ul>}
-        {value.blockers.length > 0 && <details className="mt-2 text-sm"><summary className="cursor-pointer text-amber-200">Coverage blockers ({value.blockers.length})</summary><ul className="mt-2 text-slate-300">{value.blockers.map(row => <li key={row.reason}>{row.reason.replaceAll('_', ' ')}: {row.count}</li>)}</ul></details>}
+        {value.blockers.length > 0 && <Collapsible className="mt-2 text-sm"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer text-amber-200"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Coverage blockers ({value.blockers.length})</CollapsibleTrigger><CollapsibleContent><ul className="mt-2 text-slate-300">{value.blockers.map(row => <li key={row.reason}>{row.reason.replaceAll('_', ' ')}: {row.count}</li>)}</ul></CollapsibleContent></Collapsible>}
       </div>;
     })}</div>
   </section>;

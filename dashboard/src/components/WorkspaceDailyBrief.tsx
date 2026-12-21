@@ -10,7 +10,7 @@ export function WorkspaceDailyBrief({overview}: {overview: Overview}) {
     </div>
     <ol className="divide-y divide-slate-800 overflow-hidden rounded-xl border border-slate-800">{rows.map((row, index) => <li key={row.title}>
       <a href={fantasyToolHref(row.tool, overview.league_id)}
-        className="group flex items-start gap-4 p-4 hover:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-300">
+        className="group flex items-start gap-4 p-4 hover:bg-slate-900 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-300">
         <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold ${row.attention ? 'bg-amber-400/15 text-amber-300' : 'bg-emerald-400/15 text-emerald-300'}`}>{index + 1}</span>
         <span className="min-w-0 flex-1">
           <span className="sr-only">{row.attention ? 'Check evidence: ' : 'Research: '}</span>

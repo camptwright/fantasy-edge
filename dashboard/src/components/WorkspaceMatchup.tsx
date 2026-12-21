@@ -20,7 +20,7 @@ export function WorkspaceMatchup({ overview }: { overview: Overview }) {
       ? {total:side.engine_offense_points,covered:side.engine_offense_covered,offense:side.engine_offense_slots}
       : engineTotal(side,players)};
   });
-  return <section aria-label="Matchup snapshot" className="rounded-2xl border border-slate-800 bg-gradient-to-b from-slate-900 to-slate-950">
+  return <section aria-label="Matchup snapshot" className="rounded-2xl border border-slate-800 bg-linear-to-b from-slate-900 to-slate-950">
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 p-5 md:p-6">
       {sides.map(({ key, side, engine }, i) => <div key={key} className={`min-w-0 ${i ? "order-3 text-right" : ""}`}>
         <p className={`truncate text-sm font-semibold ${key === "mine" ? "text-emerald-300" : "text-slate-300"}`}>{side?.name ?? (key === "mine" ? "Your roster unavailable" : "Opponent unavailable")}</p>
@@ -42,7 +42,7 @@ export function WorkspaceMatchup({ overview }: { overview: Overview }) {
       </div>)}
       <p className="mt-2 text-xs text-slate-500">Nothing is changed automatically. The probability remains withheld until the platform lineup and required evidence are complete.</p>
     </div>}
-    <p className="break-words border-t border-slate-800 px-5 py-3 text-xs text-slate-400">{overview.outcomes.status === "estimated_research"
+    <p className="wrap-break-word border-t border-slate-800 px-5 py-3 text-xs text-slate-400">{overview.outcomes.status === "estimated_research"
       ? "Unvalidated research combines recorded final points with full-game projections for unstarted games. An in-progress starter withholds the simulation; there is no remaining-points model."
       : matchup.reason} Coverage counts identify partial subtotals; they are not complete team forecasts. Scores are a platform snapshot ({matchup.recorded_at ?? "time unknown"}), not a live feed; estimates are full-game pregame points, never remaining points.</p>
     <WorkspaceMatchupBoard mine={matchup.mine} opponent={matchup.opponent} league={overview.league_id} season={overview.season_accuracy} />

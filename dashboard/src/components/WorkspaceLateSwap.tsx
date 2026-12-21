@@ -1,4 +1,6 @@
 import { playerProfileHref, pts, type Overview } from "@/lib/workspace";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Plan = { starter_id: string; starter_name: string; slot: string; replacement_id: string;
   replacement_name: string; replacement_points: number; check_by: string; replacement_kickoff: string;
@@ -16,8 +18,8 @@ export function WorkspaceLateSwap({ overview }: { overview: Overview }) {
       <p className="mt-1 text-xs text-slate-400">Backup projection {pts(plan.replacement_points)} · kickoff {when(plan.replacement_kickoff)}{plan.risk_adjusted_points != null ? ` · conditional plan value ${pts(plan.risk_adjusted_points)} points` : ""}.</p>
     </li>)}</ul>
     {!!data.plans.length && <p className="mt-3 text-xs text-slate-500">Each plan covers one absence. A shared backup can fill only one slot. Recheck the backup’s status; make the change on your fantasy platform. Plan value combines the historical play rate and both projections, assuming no workload restriction.</p>}
-    {!!data.blockers.length && <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer">Starters without a replacement plan ({data.blockers.length})</summary>
+    {!!data.blockers.length && <Collapsible className="mt-3 text-xs text-slate-500"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Starters without a replacement plan ({data.blockers.length})</CollapsibleTrigger><CollapsibleContent>
       <ul className="mt-2 space-y-1">{data.blockers.map(row => <li key={row.player_id}>{overview.roster_players.find(p => p.player_id === row.player_id)?.name ?? row.player_id}: {row.reason.replaceAll("_", " ")}</li>)}</ul>
-    </details>}
+    </CollapsibleContent></Collapsible>}
   </section>;
 }

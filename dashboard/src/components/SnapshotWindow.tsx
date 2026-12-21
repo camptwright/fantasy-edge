@@ -42,7 +42,7 @@ export function SnapshotWindow({ expiresAt, children }: { expiresAt: string | nu
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [expiresAt, attempt, router]);
   return <>
-    {(stale || pending) && <p role="status" className="pointer-events-none fixed right-4 top-3 z-50 rounded-full border border-slate-700 bg-slate-900/90 px-3 py-1 text-[11px] text-slate-300 shadow">Updating…</p>}
+    {(stale || pending) && <p role="status" className="pointer-events-none fixed right-4 top-3 z-50 rounded-full border border-slate-700 bg-slate-900/90 px-3 py-1 text-[11px] text-slate-300 shadow-sm">Updating…</p>}
     {children}
   </>;
 }

@@ -27,7 +27,7 @@ export default async function NflPredictorPage({ searchParams }: { searchParams:
       description="Explore the matchup. Inspect the evidence. Test the model against entire seasons—not one standout week." />
     <p className="mb-6 rounded-lg border border-amber-800/60 bg-amber-950/20 p-4 text-sm text-amber-200">Research preview. These probabilities are not promoted to the production model and do not change your Best Bets, bankroll sizing or calibration settings.</p>
     <PromotionReview data={review} />
-    <nav className="mb-6 flex flex-wrap gap-3" aria-label="Experiment selection">{[["players","NFL players"],["games","NFL games"],["td","TD scorers"],["college","College players"],["periods","Period/scorer research"]].map(([key,label])=><a key={key} aria-current={lab===key?"page":undefined} className={`rounded border p-3 ${lab===key?"border-emerald-500":"border-slate-700"}`} href={`/experimental?lab=${key}${league?`&league=${encodeURIComponent(league)}`:""}`}>{label}</a>)}</nav>
+    <nav className="mb-6 flex flex-wrap gap-3" aria-label="Experiment selection">{[["players","NFL players"],["games","NFL games"],["td","TD scorers"],["college","College players"],["periods","Period/scorer research"]].map(([key,label])=><a key={key} aria-current={lab===key?"page":undefined} className={`rounded-sm border p-3 ${lab===key?"border-emerald-500":"border-slate-700"}`} href={`/experimental?lab=${key}${league?`&league=${encodeURIComponent(league)}`:""}`}>{label}</a>)}</nav>
     {players && <NflPlayerLab data={players} />}
     {td && <TdScorerLab data={td} />}
     <a className="my-5 block rounded-lg border border-slate-700 p-4" href="/experimental/weather">Event venue and weather evidence →</a>

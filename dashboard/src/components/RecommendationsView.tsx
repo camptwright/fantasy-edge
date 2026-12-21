@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import type { Prop, Signal } from "@/app/recommendations/page";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type SelectedLeg = {
   kind: "signal" | "prop";
@@ -114,42 +116,42 @@ export function RecommendationsView({
                     </p>
                   ) : (
                     <div className="overflow-x-auto rounded-lg border border-slate-700">
-                      <table className="w-full min-w-[480px] text-left text-sm">
-                        <thead className="border-b border-slate-700 text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="px-3 py-2">Selection</th>
-                            <th className="px-3 py-2">Price</th>
-                            <th className="px-3 py-2">EV%</th>
-                            <th className="px-3 py-2" />
-                          </tr>
-                        </thead>
-                        <tbody>
+                      <Table className="w-full min-w-[480px] text-left text-sm">
+                        <TableHeader className="border-b border-slate-700 text-xs uppercase text-slate-500">
+                          <TableRow>
+                            <TableHead className="px-3 py-2">Selection</TableHead>
+                            <TableHead className="px-3 py-2">Price</TableHead>
+                            <TableHead className="px-3 py-2">EV%</TableHead>
+                            <TableHead className="px-3 py-2" />
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {topSignals.map((signal) => (
-                            <tr key={signal.id} className="border-b border-slate-800 last:border-0">
-                              <td className="px-3 py-2 text-slate-200">
+                            <TableRow key={signal.id} className="border-b border-slate-800 last:border-0">
+                              <TableCell className="px-3 py-2 text-slate-200">
                                 {signal.selection}
                                 <div className="text-xs text-slate-500">{signal.matchup}</div>
-                              </td>
-                              <td className="px-3 py-2 font-mono text-slate-300">
+                              </TableCell>
+                              <TableCell className="px-3 py-2 font-mono text-slate-300">
                                 {formatPrice(signal.price_american)}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-emerald-400">
+                              </TableCell>
+                              <TableCell className="px-3 py-2 font-mono text-emerald-400">
                                 {signal.ev_percent.toFixed(1)}%
-                              </td>
-                              <td className="px-3 py-2">
-                                <button
+                              </TableCell>
+                              <TableCell className="px-3 py-2">
+                                <Button variant="plain" size="none"
                                   onClick={() =>
                                     addLeg({ kind: "signal", id: signal.id, label: signal.selection, sport })
                                   }
                                   className="rounded-md border border-emerald-700 px-2 py-1 text-xs text-emerald-300 hover:bg-emerald-900/40"
                                 >
                                   Add
-                                </button>
-                              </td>
-                            </tr>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   )}
                 </div>
@@ -161,29 +163,29 @@ export function RecommendationsView({
                     </p>
                   ) : (
                     <div className="overflow-x-auto rounded-lg border border-slate-700">
-                      <table className="w-full min-w-[480px] text-left text-sm">
-                        <thead className="border-b border-slate-700 text-xs uppercase text-slate-500">
-                          <tr>
-                            <th className="px-3 py-2">Player</th>
-                            <th className="px-3 py-2">Proj</th>
-                            <th className="px-3 py-2">Over</th>
-                            <th className="px-3 py-2">Under</th>
-                          </tr>
-                        </thead>
-                        <tbody>
+                      <Table className="w-full min-w-[480px] text-left text-sm">
+                        <TableHeader className="border-b border-slate-700 text-xs uppercase text-slate-500">
+                          <TableRow>
+                            <TableHead className="px-3 py-2">Player</TableHead>
+                            <TableHead className="px-3 py-2">Proj</TableHead>
+                            <TableHead className="px-3 py-2">Over</TableHead>
+                            <TableHead className="px-3 py-2">Under</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
                           {topProps.map((prop) => (
-                            <tr key={prop.id} className="border-b border-slate-800 last:border-0">
-                              <td className="px-3 py-2 text-slate-200">
+                            <TableRow key={prop.id} className="border-b border-slate-800 last:border-0">
+                              <TableCell className="px-3 py-2 text-slate-200">
                                 {prop.player_name}
                                 <div className="text-xs text-slate-500">
                                   {prop.stat_type} · line {prop.line}
                                 </div>
-                              </td>
-                              <td className="px-3 py-2 font-mono text-slate-400">
+                              </TableCell>
+                              <TableCell className="px-3 py-2 font-mono text-slate-400">
                                 {prop.projection !== null ? prop.projection.toFixed(1) : "—"}
-                              </td>
-                              <td className="px-3 py-2">
-                                <button
+                              </TableCell>
+                              <TableCell className="px-3 py-2">
+                                <Button variant="plain" size="none"
                                   disabled={prop.over_price_american === null || prop.edge_percent === null}
                                   onClick={() =>
                                     addLeg({
@@ -198,10 +200,10 @@ export function RecommendationsView({
                                 >
                                   O {formatPrice(prop.over_price_american)}
                                   {prop.edge_percent !== null ? ` (${prop.edge_percent.toFixed(1)}%)` : ""}
-                                </button>
-                              </td>
-                              <td className="px-3 py-2">
-                                <button
+                                </Button>
+                              </TableCell>
+                              <TableCell className="px-3 py-2">
+                                <Button variant="plain" size="none"
                                   disabled={prop.under_price_american === null || prop.under_edge_percent === null}
                                   onClick={() =>
                                     addLeg({
@@ -216,12 +218,12 @@ export function RecommendationsView({
                                 >
                                   U {formatPrice(prop.under_price_american)}
                                   {prop.under_edge_percent !== null ? ` (${prop.under_edge_percent.toFixed(1)}%)` : ""}
-                                </button>
-                              </td>
-                            </tr>
+                                </Button>
+                              </TableCell>
+                            </TableRow>
                           ))}
-                        </tbody>
-                      </table>
+                        </TableBody>
+                      </Table>
                     </div>
                   )}
                 </div>
@@ -236,7 +238,7 @@ export function RecommendationsView({
           mobileSlipOpen ? "translate-y-0" : "translate-y-[calc(100%-3.25rem)]"
         }`}
       >
-        <button
+        <Button variant="plain" size="none"
           type="button"
           onClick={() => setMobileSlipOpen((open) => !open)}
           className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-slate-100 lg:hidden"
@@ -244,7 +246,7 @@ export function RecommendationsView({
         >
           <span>Parlay slip{legs.length > 0 ? ` · ${legs.length} leg${legs.length === 1 ? "" : "s"}` : ""}</span>
           <span className="text-slate-500">{mobileSlipOpen ? "Hide ▾" : "Show ▴"}</span>
-        </button>
+        </Button>
 
         <div className="px-4 pb-4 lg:sticky lg:top-6 lg:p-4">
           <h2 className="mb-3 hidden text-sm uppercase text-slate-500 lg:block">Parlay slip</h2>
@@ -258,20 +260,20 @@ export function RecommendationsView({
                   className="flex items-center justify-between gap-2 rounded-md border border-slate-800 p-2 text-sm"
                 >
                   <span className="text-slate-300">{leg.label}</span>
-                  <button onClick={() => removeLeg(leg)} className="text-xs text-red-400 hover:text-red-300">
+                  <Button variant="plain" size="none" onClick={() => removeLeg(leg)} className="text-xs text-red-400 hover:text-red-300">
                     Remove
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>
           )}
-          <button
+          <Button variant="plain" size="none"
             onClick={calculate}
             disabled={legs.length === 0 || loading}
             className="w-full rounded-md bg-emerald-600 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-500 disabled:opacity-30"
           >
             {loading ? "Calculating…" : "Calculate parlay"}
-          </button>
+          </Button>
           {result && (
             <div className="mt-4 space-y-2 border-t border-slate-800 pt-4 text-sm">
               {result.combined_probability !== null ? (

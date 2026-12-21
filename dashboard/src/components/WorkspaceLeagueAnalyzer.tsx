@@ -13,7 +13,7 @@ export function WorkspaceLeagueAnalyzer({ overview }: { overview: Overview }) {
       <ol className="mt-3 space-y-1.5 text-sm">{s.team_rankings.map(t => <li key={t.roster_id} className={`flex items-center gap-2 rounded-md px-2 py-1 ${t.is_mine ? "bg-emerald-500/10" : ""}`}>
         <span className="w-5 text-right text-[11px] tabular-nums text-slate-500">{t.rank}</span>
         <span className="min-w-0 flex-1 truncate">{t.name ?? t.roster_id}{t.is_mine && <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-300">You</span>}</span>
-        <span aria-hidden="true" className="h-1.5 w-24 rounded bg-slate-800"><span className={`block h-1.5 rounded ${tone(t.rank, s.team_rankings.length)}`} style={{ width: `${t.score}%` }} /></span>
+        <span aria-hidden="true" className="h-1.5 w-24 rounded-sm bg-slate-800"><span className={`block h-1.5 rounded-sm ${tone(t.rank, s.team_rankings.length)}`} style={{ width: `${t.score}%` }} /></span>
         <span className="w-10 text-right tabular-nums">{t.score.toFixed(0)}</span>
       </li>)}</ol>
     </div>
@@ -23,7 +23,7 @@ export function WorkspaceLeagueAnalyzer({ overview }: { overview: Overview }) {
         <span className="w-12 text-[11px] font-semibold text-slate-400">{slot.slot}</span>
         <span className="min-w-0 flex-1 truncate text-slate-300">{slot.player_name ?? (slot.slot === "BENCH" ? "Top bench players" : "—")}</span>
         <span className="text-[11px] tabular-nums text-slate-500">{pts(slot.value)}</span>
-        {slot.rank != null && <><span aria-hidden="true" className="h-1.5 w-16 rounded bg-slate-800"><span className={`block h-1.5 rounded ${tone(slot.rank, slot.teams)}`} style={{ width: `${100 * (slot.teams - slot.rank + 1) / Math.max(1, slot.teams)}%` }} /></span>
+        {slot.rank != null && <><span aria-hidden="true" className="h-1.5 w-16 rounded-sm bg-slate-800"><span className={`block h-1.5 rounded-sm ${tone(slot.rank, slot.teams)}`} style={{ width: `${100 * (slot.teams - slot.rank + 1) / Math.max(1, slot.teams)}%` }} /></span>
           <span className="w-10 text-right text-xs tabular-nums">{ord(slot.rank)}</span></>}
       </li>)}</ul>
       <p className="mt-2 text-[11px] text-slate-500">Ranks among {s.teams || s.team_rankings.length} teams by each slot of their best rest-of-season lineup; bench is the top bench players’ total.</p>

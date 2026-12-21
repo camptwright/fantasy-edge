@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { playerProfileHref, pts, type Overview } from "@/lib/workspace";
 import type { PlayerDetail } from "@/lib/workspace-api.generated";
+import { Button } from "@/components/ui/button";
 
 const POSITIONS = ["QB", "RB", "WR", "TE"] as const;
 const SHOW = 8;
@@ -22,8 +23,8 @@ export function WorkspacePositionLadder({ overview }: { overview: Overview }) {
       <h2 className="text-lg font-semibold">Position ladder</h2>
       <div role="group" aria-label="Ranking basis" className="flex rounded-lg border border-slate-700 p-0.5 text-xs">
         {([["ros", "Rest of season"], ["week", `Week ${overview.week ?? "?"}`]] as const).map(([id, label]) =>
-          <button key={id} type="button" aria-pressed={basis === id} onClick={() => setBasis(id)}
-            className={`min-h-9 rounded-md px-3 ${basis === id ? "bg-slate-700 text-white" : "text-slate-400"}`}>{label}</button>)}
+          <Button variant="plain" size="none" key={id} type="button" aria-pressed={basis === id} onClick={() => setBasis(id)}
+            className={`min-h-9 rounded-md px-3 ${basis === id ? "bg-slate-700 text-white" : "text-slate-400"}`}>{label}</Button>)}
       </div>
     </div>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">{POSITIONS.map(pos => {

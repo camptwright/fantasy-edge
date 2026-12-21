@@ -18,7 +18,7 @@ export function FantasyValidationStatus({ data }: { data: Evidence }) {
   const provider = data.prospective?.provider_weekly;
   const observations = provider?.observation_counts;
   const backlog = data.prospective?.result_backlog;
-  return <section className="rounded border border-slate-700 p-4" aria-label="Fantasy validation readiness">
+  return <section className="rounded-sm border border-slate-700 p-4" aria-label="Fantasy validation readiness">
     <h2 className="text-xl">What still needs evidence</h2>
     {backlog && <div className="mt-3" aria-label="Missing-result repair targets"><h3 className="font-semibold">Missing-result repair targets · all configured leagues</h3><p>{backlog.blocked_captures} blocked captures represent {backlog.unique_player_games} distinct player-games across {backlog.unique_games} games. {backlog.additional_captures} repeated captures are not additional missing outcomes.</p><ul className="my-2 text-sm">{Object.entries(backlog.player_games_by_blocker).map(([reason,count])=><li key={reason}>{reason.replaceAll('_',' ')}: {count} player-games</li>)}</ul><p className="text-sm text-slate-400">Counts may overlap across blockers. Missing player rows do not establish zero points or nonparticipation; result recovery must preserve exact player/game and scoring evidence.</p></div>}
     <h3 className="mt-3 font-semibold">Provider forecast evidence · all configured leagues</h3>

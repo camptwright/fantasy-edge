@@ -1,4 +1,7 @@
 import { fantasyApi } from "@/lib/fantasy-api";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Operations = { status: string; alerts: string[]; latest?: { at: string; performance: { peak_rss_bytes?: number } } };
 type Odds = { configured?: boolean; quota_blocked?: boolean; quota_floor?: number; telemetry?: { remaining?: number | null; used?: number | null; observed_at?: string };
@@ -49,13 +52,13 @@ export async function WorkspaceSettings() {
         <Tile k="Oldest queued publication" v={elapsed(publication?.oldest_queued_age_seconds)} sub="Dated observer sample; missing is unknown" />
       </dl>
       {!useful && <p role="status" className="mt-3 text-sm text-amber-200">Useful-data monitoring is unavailable. League validity, capture freshness, and queue lag are unknown.</p>}
-      <details className="mt-4 rounded-xl border border-slate-800 p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Publication and queue details</summary>
+      <Collapsible className="mt-4 rounded-xl border border-slate-800 p-4">
+        <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer text-sm font-semibold"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Publication and queue details</CollapsibleTrigger><CollapsibleContent>
         <p className="mt-2 text-xs text-slate-500">A current observation describes when monitoring ran; it does not certify worker health. Queue counts exclude reserved and running jobs.</p>
         <p className="mt-2 text-xs text-slate-500">Observer: {queues ? label(queues.status) : "unknown"} · sampled {when(queues?.observed_at)}.</p>
         <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{["celery", "evaluation", "freshness", "presentation"].map(queue => <div key={queue}><dt className="text-xs capitalize text-slate-500">{queue === "celery" ? "Ingestion" : queue} waiting</dt><dd className="mt-1 tabular-nums">{known(queues?.waiting?.[queue]) ? queues?.waiting?.[queue] : "—"}</dd></div>)}</dl>
         <p className="mt-3 text-xs text-slate-500">Maximum recent publication wait: {elapsed(publication?.max_recent_wait_seconds)}. Based on retained executions in this observer sample.</p>
-        {!!fantasy?.leagues?.length && <ul className="mt-4 space-y-2 text-xs">{fantasy.leagues.map(league => <li key={league.league_id} className="rounded border border-slate-800 p-2">
+        {!!fantasy?.leagues?.length && <ul className="mt-4 space-y-2 text-xs">{fantasy.leagues.map(league => <li key={league.league_id} className="rounded-sm border border-slate-800 p-2">
           <p><a className="text-slate-300 hover:text-emerald-300" href={`/workspace?view=fantasy&league=${encodeURIComponent(league.league_id)}`}>League …{league.league_id.slice(-6)}</a><span className={league.valid ? "ml-2 text-emerald-300" : "ml-2 text-amber-200"}>{league.valid ? "Usable" : "Unavailable"}</span></p>
           <p className="mt-1 text-slate-500">Published {when(league.last_generated_at)} · expires {when(league.expires_at)}</p>
           {league.recipe_version && <p className="mt-1 break-all text-slate-500">Model {league.recipe_version}</p>}
@@ -64,13 +67,13 @@ export async function WorkspaceSettings() {
           {taskLabel(event.task)} · {label(event.outcome ?? "unknown")} · {when(event.completed_at)}<br />Wait {elapsed(event.wait_seconds)} · execution {elapsed(event.runtime_seconds)}{event.scope && event.scope !== "all" ? ` · league …${event.scope.slice(-6)}` : ""}
         </li>)}</ul> : <p className="mt-4 text-xs text-slate-500">No publication execution observations available.</p>}
         {!!publication?.jobs?.length && <p className="mt-3 text-xs text-slate-500">Latest observed jobs: {publication.jobs.map(job => `${taskLabel(job.task)}: ${label(job.state ?? "unknown")}${job.coalesced != null ? ` (${job.coalesced} coalesced)` : ""}`).join(" · ")}</p>}
-      </details>
-      <details className="mt-3 rounded-xl border border-slate-800 p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Database and delivery diagnostics</summary>
+      </CollapsibleContent></Collapsible>
+      <Collapsible className="mt-3 rounded-xl border border-slate-800 p-4">
+        <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer text-sm font-semibold"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Database and delivery diagnostics</CollapsibleTrigger><CollapsibleContent>
         <p className="mt-2 text-xs text-slate-500">Query statistics: {useful?.database ? label(useful.database.status) : "unknown"}. Cumulative since PostgreSQL statistics reset; query text and parameters are omitted.</p>
-        {!!useful?.database?.top_queries?.length && <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs"><thead className="text-slate-500"><tr><th className="pr-4">Query ID</th><th className="pr-4">Calls</th><th className="pr-4">Total ms</th><th>Mean ms</th></tr></thead><tbody>{useful.database.top_queries.map(query => <tr key={query.query_id} className="border-t border-slate-800 text-slate-400"><td className="py-2 pr-4">{query.query_id}</td><td className="pr-4 tabular-nums">{query.calls}</td><td className="pr-4 tabular-nums">{query.total_exec_ms}</td><td className="tabular-nums">{query.mean_exec_ms}</td></tr>)}</tbody></table></div>}
+        {!!useful?.database?.top_queries?.length && <div className="mt-3 overflow-x-auto"><Table className="w-full text-left text-xs"><TableHeader className="text-slate-500"><TableRow><TableHead className="pr-4">Query ID</TableHead><TableHead className="pr-4">Calls</TableHead><TableHead className="pr-4">Total ms</TableHead><TableHead>Mean ms</TableHead></TableRow></TableHeader><TableBody>{useful.database.top_queries.map(query => <TableRow key={query.query_id} className="border-t border-slate-800 text-slate-400"><TableCell className="py-2 pr-4">{query.query_id}</TableCell><TableCell className="pr-4 tabular-nums">{query.calls}</TableCell><TableCell className="pr-4 tabular-nums">{query.total_exec_ms}</TableCell><TableCell className="tabular-nums">{query.mean_exec_ms}</TableCell></TableRow>)}</TableBody></Table></div>}
         <p className="mt-3 text-xs text-slate-500">Delivery fingerprint cache: {useful?.source_recipe_cache ? `${useful.source_recipe_cache.entries ?? "unknown"} entries · ${useful.source_recipe_cache.hits ?? "unknown"} hits · ${useful.source_recipe_cache.misses ?? "unknown"} misses` : "unknown"}. Release drift is checked separately.</p>
-      </details>
+      </CollapsibleContent></Collapsible>
     </section>
     <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <Tile k="Monitor observation" v={ops ? label(ops.status) : "—"} sub={ops ? `Observed ${when(ops.latest?.at)}` : "Monitoring unavailable"} tone={ops?.alerts.length ? "text-amber-200" : ""} />
@@ -94,7 +97,7 @@ export async function WorkspaceSettings() {
         {Object.entries(props?.providers ?? {}).map(([key, p]) => <li key={key} className="rounded-xl border border-slate-800 p-4 text-sm">
           <h3 className="font-semibold">{key === "sgo" ? "SportsGameOdds" : key.startsWith("parlay") ? "ParlayAPI" : key} <span className="text-xs font-normal text-slate-500">{p.configured ? "configured" : "not configured"}{props?.enabled === false ? " · collection disabled" : ""}</span></h3>
           <p className="mt-2 flex justify-between text-xs text-slate-400"><span>Reserved today (UTC)</span><span className="tabular-nums">{p.reserved_today} / {p.daily_limit} {p.unit}</span></p>
-          <span aria-hidden="true" className="mt-1 block h-2 rounded bg-slate-800"><span className="block h-2 rounded bg-emerald-400" style={{ width: `${Math.min(100, (p.reserved_today / Math.max(1, p.daily_limit)) * 100)}%` }} /></span>
+          <span aria-hidden="true" className="mt-1 block h-2 rounded-sm bg-slate-800"><span className="block h-2 rounded-sm bg-emerald-400" style={{ width: `${Math.min(100, (p.reserved_today / Math.max(1, p.daily_limit)) * 100)}%` }} /></span>
           {p.blocked_seconds > 0 && <p className="mt-1 text-xs text-amber-200">Blocked for {p.blocked_seconds}s</p>}
         </li>)}
       </ul>

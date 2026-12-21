@@ -1,6 +1,9 @@
 import { fantasyApi } from "@/lib/fantasy-api";
 import type { EngineQualification, QualificationTrack } from "@/lib/workspace-api.generated";
 import { WorkspaceServedEvidence, type ResearchEvidence } from '@/components/WorkspaceServedEvidence';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Calibration = { reports: { sport: string; market: string; sample_size: number; brier_score: number | null; passed_gate: boolean; evaluated_at: string }[] };
 type Evaluation = { status: string; operationally_fresh?: boolean; completed_today_utc?: boolean };
@@ -20,7 +23,7 @@ function Progress({ track }: { track: QualificationTrack }) {
     </div>
     <p className="mt-2 text-xs text-slate-400">{retrospective?'Retrospective reconstruction · weights were not frozen with forecasts':historical?'Historical report · earlier model version':track.current_version?'Current model · forecasts frozen before kickoff':'Current-version report unavailable'}</p>
     <p className="mt-3 flex justify-between text-xs text-slate-400"><span>{retrospective||historical?'Observed graded weeks':'Qualification weeks'}</span><span className="tabular-nums">{track.graded_weeks}{!retrospective&&!historical?` / ${track.required_weeks}`:''}</span></p>
-    {!retrospective&&!historical&&<span aria-hidden="true" className="mt-1 block h-2 rounded bg-slate-800"><span className="block h-2 rounded bg-sky-400" style={{ width: `${pct}%` }} /></span>}
+    {!retrospective&&!historical&&<span aria-hidden="true" className="mt-1 block h-2 rounded-sm bg-slate-800"><span className="block h-2 rounded-sm bg-sky-400" style={{ width: `${pct}%` }} /></span>}
     <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
       <div><dt className="text-[11px] text-slate-500">Engine MAE</dt><dd className="tabular-nums">{track.pool.engine_mae?.toFixed(2) ?? "—"}</dd></div>
       <div><dt className="text-[11px] text-slate-500">Sleeper MAE</dt><dd className="tabular-nums">{track.pool.sleeper_mae?.toFixed(2) ?? "—"}</dd></div>
@@ -28,10 +31,10 @@ function Progress({ track }: { track: QualificationTrack }) {
     </dl>
     <p className="mt-2 text-[11px] text-slate-500">{track.status === "no_report_yet" ? "No prospective report yet." : `${track.pool.n} paired starter-pool rows${track.pool.ci ? ` · 95% CI ${track.pool.ci.map(v => v.toFixed(2)).join(" to ")}` : ""}${track.engine_forecasts != null ? ` · ${track.engine_forecasts} frozen engine forecasts` : ""}`}</p>
     {!!track.blockers.length && <p className="mt-1 text-[11px] text-amber-200/80">Blockers: {track.blockers.map(label).join(" · ")}</p>}
-    {(Object.keys(track.by_position??{}).length>0||(track.by_week??[]).length>0)&&<details className="mt-3 text-xs"><summary className="cursor-pointer text-slate-300">Position and week evidence</summary>
+    {(Object.keys(track.by_position??{}).length>0||(track.by_week??[]).length>0)&&<Collapsible className="mt-3 text-xs"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer text-slate-300"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Position and week evidence</CollapsibleTrigger><CollapsibleContent>
       <dl className="mt-2 space-y-1">{Object.entries(track.by_position??{}).map(([position,s])=><div key={position} className="flex justify-between gap-2"><dt>{position}</dt><dd>{s.n} pairs · {s.independent_weeks||s.weeks.length} weeks · MAE {s.engine_mae?.toFixed(2)??'—'} vs {s.sleeper_mae?.toFixed(2)??'—'}</dd></div>)}</dl>
       <ul className="mt-2 space-y-1">{(track.by_week??[]).map(w=><li key={`${w.season}:${w.week}`}>{w.season??''} week {w.week}: {w.n} pairs{Object.entries(w.positions).filter(([,s])=>s.n>0).map(([p,s])=>` · ${p} ${s.n}`).join('')}</li>)}</ul>
-    </details>}
+    </CollapsibleContent></Collapsible>}
   </li>;
 }
 
@@ -70,14 +73,14 @@ export async function WorkspaceResearch() {
       <h2 className="text-lg font-semibold">Market model calibration</h2>
       {!calibration ? <p role="status" className="mt-2 rounded-xl border border-amber-800 p-4 text-sm">Calibration service unavailable.</p> :
       <div className="workspace-scrollbar mt-3 overflow-x-auto rounded-xl border border-slate-800">
-        <table className="w-full min-w-[32rem] text-sm">
-          <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>{["Sport", "Market", "Sample", "Brier", "Gate"].map((h, i) => <th key={h} scope="col" className={`px-3 py-2 font-medium ${i >= 2 && i <= 3 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
-          <tbody>{calibration.reports.map(r => <tr key={`${r.sport}:${r.market}`} className="border-t border-slate-800/70">
-            <td className="px-3 py-2 uppercase">{r.sport}</td><td className="px-3 py-2 capitalize">{r.market}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{r.sample_size}</td><td className="px-3 py-2 text-right tabular-nums">{r.brier_score?.toFixed(3) ?? "—"}</td>
-            <td className="px-3 py-2">{r.passed_gate ? <span className="text-emerald-300">Passed</span> : <span className="text-slate-400">Not passed</span>}</td>
-          </tr>)}</tbody>
-        </table>
+        <Table className="w-full min-w-lg text-sm">
+          <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>{["Sport", "Market", "Sample", "Brier", "Gate"].map((h, i) => <TableHead key={h} scope="col" className={`px-3 py-2 font-medium ${i >= 2 && i <= 3 ? "text-right" : "text-left"}`}>{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{calibration.reports.map(r => <TableRow key={`${r.sport}:${r.market}`} className="border-t border-slate-800/70">
+            <TableCell className="px-3 py-2 uppercase">{r.sport}</TableCell><TableCell className="px-3 py-2 capitalize">{r.market}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{r.sample_size}</TableCell><TableCell className="px-3 py-2 text-right tabular-nums">{r.brier_score?.toFixed(3) ?? "—"}</TableCell>
+            <TableCell className="px-3 py-2">{r.passed_gate ? <span className="text-emerald-300">Passed</span> : <span className="text-slate-400">Not passed</span>}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table>
       </div>}
     </section>
   </div>;

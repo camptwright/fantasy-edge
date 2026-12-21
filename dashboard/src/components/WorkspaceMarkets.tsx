@@ -1,4 +1,5 @@
 import { fantasyApi } from "@/lib/fantasy-api";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Signal = {
   id: string; sport: string; market: string; selection: string; bookmaker: string; price_american: number | null;
@@ -51,19 +52,19 @@ export async function WorkspaceMarkets() {
       {unavailable ? <p role="status" className="rounded-xl border border-amber-800 p-4 text-sm">The signals service is unavailable. This is a connection error, not an empty board.</p>
         : !upcoming.length ? <p role="status" className="rounded-xl border border-slate-800 p-4 text-sm text-slate-400">No upcoming signals in the current snapshot.</p> :
       <div className="workspace-scrollbar overflow-x-auto rounded-xl border border-slate-800">
-        <table className="w-full min-w-[44rem] text-sm">
-          <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>{["Game", "Selection", "Book · price", "Model", "No-vig market", "EV", "Status"].map((h, i) => <th key={h} scope="col" className={`px-3 py-2 font-medium ${i >= 3 && i <= 5 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
-          <tbody>{upcoming.map(s => <tr key={s.id} className="border-t border-slate-800/70">
-            <td className="px-3 py-2"><span className="block">{s.matchup ?? "Unbound game"}</span><span className="text-[11px] text-slate-500">{s.sport.toUpperCase()} · {when(s.game_time)}</span></td>
-            <td className="px-3 py-2">{s.selection}<span className="block text-[11px] text-slate-500">{s.market}</span></td>
-            <td className="px-3 py-2 tabular-nums">{s.bookmaker} · {price(s.price_american)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{pctText(s.model_probability)}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{pctText(s.fair_probability)}</td>
-            <td className={`px-3 py-2 text-right tabular-nums ${s.actionable ? "text-emerald-300" : "text-slate-400"}`}>{s.ev_percent == null ? "—" : `${s.ev_percent.toFixed(1)}%`}</td>
-            <td className="px-3 py-2">{s.actionable ? <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[11px] font-semibold text-slate-950">Actionable</span>
-              : <span className="text-[11px] text-amber-200/80">Research · {(s.exclusion_reason ?? "unspecified").replaceAll("_", " ")}</span>}</td>
-          </tr>)}</tbody>
-        </table>
+        <Table className="w-full min-w-176 text-sm">
+          <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>{["Game", "Selection", "Book · price", "Model", "No-vig market", "EV", "Status"].map((h, i) => <TableHead key={h} scope="col" className={`px-3 py-2 font-medium ${i >= 3 && i <= 5 ? "text-right" : "text-left"}`}>{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{upcoming.map(s => <TableRow key={s.id} className="border-t border-slate-800/70">
+            <TableCell className="px-3 py-2"><span className="block">{s.matchup ?? "Unbound game"}</span><span className="text-[11px] text-slate-500">{s.sport.toUpperCase()} · {when(s.game_time)}</span></TableCell>
+            <TableCell className="px-3 py-2">{s.selection}<span className="block text-[11px] text-slate-500">{s.market}</span></TableCell>
+            <TableCell className="px-3 py-2 tabular-nums">{s.bookmaker} · {price(s.price_american)}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{pctText(s.model_probability)}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{pctText(s.fair_probability)}</TableCell>
+            <TableCell className={`px-3 py-2 text-right tabular-nums ${s.actionable ? "text-emerald-300" : "text-slate-400"}`}>{s.ev_percent == null ? "—" : `${s.ev_percent.toFixed(1)}%`}</TableCell>
+            <TableCell className="px-3 py-2">{s.actionable ? <span className="rounded-full bg-emerald-400 px-2 py-0.5 text-[11px] font-semibold text-slate-950">Actionable</span>
+              : <span className="text-[11px] text-amber-200/80">Research · {(s.exclusion_reason ?? "unspecified").replaceAll("_", " ")}</span>}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table>
       </div>}
       {!!reasons.length && <p className="mt-2 text-xs text-slate-500">Why signals are not actionable: {reasons.slice(0, 4).map(([r, n]) => `${r.replaceAll("_", " ")} (${n})`).join(" · ")}. Large research EVs usually mean an unvalidated model disagrees with a sharp market, not an edge.</p>}
     </section>
@@ -81,22 +82,22 @@ export function GameProjections({ data }: { data: TeamProjections | null }) {
   return <section aria-label="Game projections" className="grid gap-4 lg:grid-cols-[1fr_16rem]">
     <div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-lg font-semibold">{college ? "College football" : "NFL"} game projections <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">{college ? "College team model" : "Team model v2"}</span></h2>
+        <h2 className="text-lg font-semibold">{college ? "College football" : "NFL"} game projections <span className="ml-1 rounded-sm bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">{college ? "College team model" : "Team model v2"}</span></h2>
       </div>
       {!data.games.length ? <p className="rounded-xl border border-slate-800 p-4 text-sm text-slate-400">No NFL games in the next 8 days.</p> :
       <div className="workspace-scrollbar overflow-x-auto rounded-xl border border-slate-800">
-        <table className="w-full min-w-[48rem] text-sm">
-          <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>{["Game", "Model", "Market", "Projection", "Total", "Team points", "Home win"].map((h, i) => <th key={h} scope="col" className={`px-3 py-2 font-medium ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
-          <tbody>{data.games.map(g => { const [h, a] = [short(g.home_name, g.home), short(g.away_name, g.away)]; return <tr key={g.game_id} className="border-t border-slate-800/70">
-            <td className="px-3 py-2">{a} @ {h}<span className="block text-[11px] text-slate-500">{when(g.game_time)}</span></td>
-            <td className="px-3 py-2 text-right tabular-nums text-slate-300">{line(h, a, g.model_margin)}</td>
-            <td className="px-3 py-2 text-right tabular-nums text-slate-400">{line(h, a, g.market_margin)}</td>
-            <td className="px-3 py-2 text-right font-medium tabular-nums">{line(h, a, g.margin)}{g.market_weight != null && g.market_weight < 1 && <span className="block text-[11px] font-normal text-sky-300">model keeps {Math.round((1 - g.market_weight) * 100)}% of its view</span>}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{g.total != null ? g.total.toFixed(1) : "—"}{g.model_total != null && g.market_total != null && <span className="block text-[11px] text-slate-500">model {g.model_total.toFixed(1)}</span>}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{g.home_points != null && g.away_points != null ? `${a} ${g.away_points.toFixed(1)} · ${h} ${g.home_points.toFixed(1)}` : "—"}</td>
-            <td className="px-3 py-2 text-right tabular-nums">{pctText(g.home_win_probability)}</td>
-          </tr>; })}</tbody>
-        </table>
+        <Table className="w-full min-w-3xl text-sm">
+          <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>{["Game", "Model", "Market", "Projection", "Total", "Team points", "Home win"].map((h, i) => <TableHead key={h} scope="col" className={`px-3 py-2 font-medium ${i ? "text-right" : "text-left"}`}>{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{data.games.map(g => { const [h, a] = [short(g.home_name, g.home), short(g.away_name, g.away)]; return <TableRow key={g.game_id} className="border-t border-slate-800/70">
+            <TableCell className="px-3 py-2">{a} @ {h}<span className="block text-[11px] text-slate-500">{when(g.game_time)}</span></TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums text-slate-300">{line(h, a, g.model_margin)}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums text-slate-400">{line(h, a, g.market_margin)}</TableCell>
+            <TableCell className="px-3 py-2 text-right font-medium tabular-nums">{line(h, a, g.margin)}{g.market_weight != null && g.market_weight < 1 && <span className="block text-[11px] font-normal text-sky-300">model keeps {Math.round((1 - g.market_weight) * 100)}% of its view</span>}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{g.total != null ? g.total.toFixed(1) : "—"}{g.model_total != null && g.market_total != null && <span className="block text-[11px] text-slate-500">model {g.model_total.toFixed(1)}</span>}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{g.home_points != null && g.away_points != null ? `${a} ${g.away_points.toFixed(1)} · ${h} ${g.home_points.toFixed(1)}` : "—"}</TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{pctText(g.home_win_probability)}</TableCell>
+          </TableRow>; })}</TableBody>
+        </Table>
       </div>}
       {ev && <p className="mt-2 text-xs text-slate-500">{college ? "Program-anchored ratings (the SP+/FPI preseason practice) on FiveThirtyEight/nfelo updates; neutral-site games are not flagged yet, so home field applies to every game." : "Rebuilt from FiveThirtyEight’s and nfelo’s published methods."} On {ev.test_seasons[0]}–{ev.test_seasons[1]} games it never saw, Brier {ev.model_brier.toFixed(4)} vs {ev.previous_elo_brier.toFixed(4)} for the previous Elo; the closing market ({ev.market_brier.toFixed(4)}) is still better, so projections lean on the market unless the model strongly disagrees.</p>}
     </div>
@@ -104,7 +105,7 @@ export function GameProjections({ data }: { data: TeamProjections | null }) {
       <h3 className="text-sm font-semibold">{college ? "Top 25" : "Power ratings"} <span className="font-normal text-slate-500">· pts vs average</span></h3>
       <ol className="mt-2 space-y-1 text-sm">{data.ratings.slice(0, college ? 25 : 32).map((r, i) => <li key={r.team} className="flex items-center gap-2">
         <span className="w-5 text-right text-[11px] tabular-nums text-slate-500">{i + 1}</span><span className={college ? "w-36 truncate" : "w-10"} title={r.name ?? undefined}>{college ? short(r.name, r.team) : r.team}</span>
-        <span aria-hidden="true" className="relative h-1.5 flex-1 rounded bg-slate-800"><span className={`absolute top-0 h-1.5 rounded ${r.rating >= 0 ? "left-1/2 bg-emerald-400" : "right-1/2 bg-rose-400"}`} style={{ width: `${Math.min(50, Math.abs(r.rating) * 4)}%` }} /></span>
+        <span aria-hidden="true" className="relative h-1.5 flex-1 rounded-sm bg-slate-800"><span className={`absolute top-0 h-1.5 rounded-sm ${r.rating >= 0 ? "left-1/2 bg-emerald-400" : "right-1/2 bg-rose-400"}`} style={{ width: `${Math.min(50, Math.abs(r.rating) * 4)}%` }} /></span>
         <span className="w-12 text-right tabular-nums text-slate-300" title={r.offense != null && r.defense != null ? `Offense ${r.offense.toFixed(1)} · defense ${r.defense.toFixed(1)}` : undefined}>{r.rating > 0 ? "+" : ""}{r.rating.toFixed(1)}</span></li>)}</ol>
       <p className="mt-2 text-[11px] text-slate-500">Margin rating; hover for the offense/defense scoring split.</p>
     </div>

@@ -34,7 +34,7 @@ export function WorkspaceNav() {
     setPending(true);
   };
   return <>
-    <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-slate-900 focus:p-3">Skip to content</a>
+    <a href="#workspace-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-slate-900 focus:p-3">Skip to content</a>
     <aside aria-label="Workspace navigation" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-800 bg-slate-950 lg:flex">
       <IntentLink href={workspaceHref("today", league)} className="flex items-center gap-2 px-5 py-5">
         <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-500 text-sm font-black text-slate-950">FE</span>
@@ -43,13 +43,13 @@ export function WorkspaceNav() {
       <nav aria-label="Workspaces" aria-busy={pending} className="flex-1 space-y-1 overflow-y-auto px-3">
         {WORKSPACES.map(view => <div key={view.id}>
           <IntentLink href={workspaceHref(view.id, league)} onClick={busy} aria-current={active === view.id && pathname === "/workspace" && (view.id !== "fantasy" || tool === "overview") ? "page" : undefined}
-            className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${active === view.id ? "bg-slate-800/80 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-slate-100"}`}>
+            className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-300 ${active === view.id ? "bg-slate-800/80 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-slate-100"}`}>
             <Icon view={view.id} />{view.label}
           </IntentLink>
           {view.id === "fantasy" && active === "fantasy" && pathname === "/workspace" && <ul className="my-1 ml-8 space-y-0.5 border-l border-slate-800 pl-3">
             {FANTASY_TOOLS.filter(item => item.id !== "overview").map(item => <li key={item.id}><IntentLink href={fantasyToolHref(item.id, league)} onClick={busy}
               aria-current={tool === item.id ? "page" : undefined}
-              className={`flex min-h-9 items-center rounded px-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${tool === item.id ? "font-medium text-emerald-300" : "text-slate-400 hover:text-slate-100"}`}>{item.label}</IntentLink></li>)}
+              className={`flex min-h-9 items-center rounded-sm px-2 text-sm focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-300 ${tool === item.id ? "font-medium text-emerald-300" : "text-slate-400 hover:text-slate-100"}`}>{item.label}</IntentLink></li>)}
           </ul>}
         </div>)}
       </nav>
@@ -64,10 +64,10 @@ export function WorkspaceNav() {
     </header>
     <nav aria-label="Workspaces (mobile)" className="fixed-bar fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-800 bg-slate-950 pb-[env(safe-area-inset-bottom)] lg:hidden">
       {WORKSPACES.map(view => <IntentLink key={view.id} href={workspaceHref(view.id, league)} onClick={busy} aria-current={active === view.id ? "page" : undefined}
-        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${active === view.id ? "text-emerald-300" : "text-slate-400"}`}>
+        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-300 ${active === view.id ? "text-emerald-300" : "text-slate-400"}`}>
         <Icon view={view.id} />{view.label}
       </IntentLink>)}
     </nav>
-    <p role="status" aria-live="polite" className={pending ? "fixed bottom-16 right-4 z-40 rounded bg-slate-800 px-3 py-2 text-xs text-slate-200 lg:bottom-4" : "sr-only"}>{pending ? "Opening…" : ""}</p>
+    <p role="status" aria-live="polite" className={pending ? "fixed bottom-16 right-4 z-40 rounded-sm bg-slate-800 px-3 py-2 text-xs text-slate-200 lg:bottom-4" : "sr-only"}>{pending ? "Opening…" : ""}</p>
   </>;
 }

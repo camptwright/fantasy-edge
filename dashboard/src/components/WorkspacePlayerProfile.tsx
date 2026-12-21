@@ -3,6 +3,7 @@ import { DistributionCurve, Meter } from "./OutcomeCharts";
 import { BOOM_BUST } from "./WorkspaceStartSit";
 import { WorkspaceRoleChanges } from './WorkspaceRoleChanges';
 import { NeverDropToggle } from "./NeverDropToggle";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 function heatClass(points: number) {
   return points >= 20 ? "bg-emerald-500/30 text-emerald-100" : points >= 12 ? "bg-emerald-500/15 text-emerald-200"
@@ -31,7 +32,7 @@ export function WorkspacePlayerProfile({ overview, playerId }: { overview: Overv
   const max = Math.max(10, ...player.engine_weeks.map(w => w.points));
   const research = player.engine_status.startsWith("research");
   return <article aria-labelledby="player-name">
-    <header className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-5">
+    <header className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-800 bg-linear-to-br from-slate-900 to-slate-950 p-5">
       <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-slate-800 text-lg font-bold text-slate-300">{player.position ?? "?"}</span>
       <div className="min-w-0 flex-1">
         <h2 id="player-name" className="text-2xl font-semibold tracking-tight">{player.name}</h2>
@@ -75,16 +76,16 @@ export function WorkspacePlayerProfile({ overview, playerId }: { overview: Overv
     <section className="mt-6 overflow-hidden rounded-xl border border-slate-800" aria-label="Game log and projections">
       <h3 className="p-5 pb-3 font-semibold">Game log <span className="ml-1 text-xs font-normal text-slate-500">league-scored results, then engine projections</span></h3>
       {!player.game_log.length && !player.engine_weeks.length ? <p className="px-5 pb-5 text-sm text-slate-400">No league-scored history or engine weeks for this player.</p> :
-      <table className="w-full text-sm">
-        <thead className="bg-slate-900/70 text-xs text-slate-400"><tr><th scope="col" className="px-5 py-2 text-left font-medium">Week</th><th scope="col" className="px-5 py-2 text-right font-medium">Points</th><th scope="col" className="px-5 py-2 text-left font-medium">Basis</th></tr></thead>
-        <tbody>
-          {player.game_log.map(g => <tr key={`a${g.week}`} className="border-t border-slate-800/70"><td className="px-5 py-1.5 tabular-nums">{g.week}</td>
-            <td className="px-5 py-1.5 text-right"><span className={`inline-block min-w-12 rounded px-2 py-0.5 text-center tabular-nums ${heatClass(g.points)}`}>{g.points.toFixed(1)}</span></td><td className="px-5 py-1.5 text-xs text-slate-500">Actual · league scoring</td></tr>)}
-          {player.engine_weeks.length > 0 && <tr><td colSpan={3} className="border-t border-dashed border-sky-700/60 px-5 py-1 text-xs font-medium text-sky-300">Projected</td></tr>}
-          {player.engine_weeks.map(w => <tr key={`p${w.week}`} className="border-t border-slate-800/70"><td className="px-5 py-1.5 tabular-nums">{w.week}</td>
-            <td className="px-5 py-1.5 text-right"><span className="inline-block min-w-12 rounded border border-sky-600/60 px-2 py-0.5 text-center tabular-nums text-sky-200">{w.points.toFixed(1)}</span></td><td className="px-5 py-1.5 text-xs text-slate-500">Engine research · {environmentLabel(w.environment)}</td></tr>)}
-        </tbody>
-      </table>}
+      <Table className="w-full text-sm">
+        <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow><TableHead scope="col" className="px-5 py-2 text-left font-medium">Week</TableHead><TableHead scope="col" className="px-5 py-2 text-right font-medium">Points</TableHead><TableHead scope="col" className="px-5 py-2 text-left font-medium">Basis</TableHead></TableRow></TableHeader>
+        <TableBody>
+          {player.game_log.map(g => <TableRow key={`a${g.week}`} className="border-t border-slate-800/70"><TableCell className="px-5 py-1.5 tabular-nums">{g.week}</TableCell>
+            <TableCell className="px-5 py-1.5 text-right"><span className={`inline-block min-w-12 rounded-sm px-2 py-0.5 text-center tabular-nums ${heatClass(g.points)}`}>{g.points.toFixed(1)}</span></TableCell><TableCell className="px-5 py-1.5 text-xs text-slate-500">Actual · league scoring</TableCell></TableRow>)}
+          {player.engine_weeks.length > 0 && <TableRow><TableCell colSpan={3} className="border-t border-dashed border-sky-700/60 px-5 py-1 text-xs font-medium text-sky-300">Projected</TableCell></TableRow>}
+          {player.engine_weeks.map(w => <TableRow key={`p${w.week}`} className="border-t border-slate-800/70"><TableCell className="px-5 py-1.5 tabular-nums">{w.week}</TableCell>
+            <TableCell className="px-5 py-1.5 text-right"><span className="inline-block min-w-12 rounded-sm border border-sky-600/60 px-2 py-0.5 text-center tabular-nums text-sky-200">{w.points.toFixed(1)}</span></TableCell><TableCell className="px-5 py-1.5 text-xs text-slate-500">Engine research · {environmentLabel(w.environment)}</TableCell></TableRow>)}
+        </TableBody>
+      </Table>}
     </section>
     <section className="mt-6 rounded-xl border border-slate-800 p-5" aria-label="Weekly engine research">
       <h3 className="font-semibold">Weekly outlook <span className="ml-1 text-xs font-normal text-slate-500">engine research · outlined bars have no market line yet</span></h3>

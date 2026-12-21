@@ -15,7 +15,7 @@ function ValueBars({ label, ids, players, values, max, color }: { label: string;
       const p = players.find(x => x.player_id === id), v = values[id];
       return <li key={id} className="text-xs">
         <span className="flex justify-between gap-2"><span className="truncate">{p?.name ?? id} <span className="text-slate-500">{p?.position}</span></span><span className="tabular-nums">{pts(v)}</span></span>
-        <span aria-hidden="true" className="mt-0.5 block h-2 rounded bg-slate-800"><span className="block h-2 rounded" style={{ width: v == null ? "0%" : `${Math.max(2, (v / max) * 100)}%`, background: color }} /></span>
+        <span aria-hidden="true" className="mt-0.5 block h-2 rounded-sm bg-slate-800"><span className="block h-2 rounded-sm" style={{ width: v == null ? "0%" : `${Math.max(2, (v / max) * 100)}%`, background: color }} /></span>
       </li>;
     })}</ul>
     {!known && <p className="mt-1 text-[11px] text-amber-200/80">A player has no engine research (K/DEF, unresolved, or stale), so no package total.</p>}
@@ -37,7 +37,7 @@ function SideTiles({ side }: { side: TradeOutlookSide }) {
       </div>;
     })}</dl>
     <ol aria-label={`${side.team} weekly lineup change`} className="relative mt-3 flex h-12 gap-1 border-y border-transparent before:absolute before:inset-x-0 before:top-1/2 before:border-t before:border-slate-700">{side.weekly.map(w => <li key={w.week} title={`Week ${w.week}: ${signed(w.gain)}`} className="relative h-full flex-1">
-      <span aria-hidden="true" className={`absolute inset-x-0 mx-auto max-w-4 rounded-sm ${w.gain >= 0 ? "bottom-1/2 bg-emerald-400/80" : "top-1/2 bg-rose-400/80"}`} style={{ height: `${Math.max(4, (Math.abs(w.gain) / max) * 50)}%` }} />
+      <span aria-hidden="true" className={`absolute inset-x-0 mx-auto max-w-4 rounded-xs ${w.gain >= 0 ? "bottom-1/2 bg-emerald-400/80" : "top-1/2 bg-rose-400/80"}`} style={{ height: `${Math.max(4, (Math.abs(w.gain) / max) * 50)}%` }} />
       <span className="sr-only">Week {w.week} {signed(w.gain)}</span>
     </li>)}</ol>
     <p className="mt-1 flex justify-between text-[10px] text-slate-500"><span>W{side.weekly[0]?.week}</span><span>W{side.weekly.at(-1)?.week}</span></p>
@@ -70,7 +70,7 @@ export function WorkspaceTradeOutlook({ outlook, a, b, players }: { outlook: Tra
     ? Math.abs(sa.lineup_gain - sb.lineup_gain) < 5 ? "Roughly even for both starting lineups"
       : `${(sa.lineup_gain > sb.lineup_gain ? sa : sb).team} gains more starting-lineup points` : "One side has no engine outlook";
   return <section aria-label="Rest-of-season trade outlook" className="space-y-4">
-    <div className="rounded-xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 p-4">
+    <div className="rounded-xl border border-slate-800 bg-linear-to-br from-slate-900 to-slate-950 p-4">
       <p className="text-xs font-medium uppercase tracking-wider text-sky-300">Rest-of-season outlook · engine research</p>
       <p className="mt-1 text-lg font-semibold">{verdict}</p>
       <div className="mt-4 grid gap-6 sm:grid-cols-2">

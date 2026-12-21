@@ -1,4 +1,6 @@
 import {createApiLoader} from "@/lib/resilient-api";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 export const dynamic="force-dynamic";
 type Odds={configured?:boolean;quota_blocked?:boolean;quota_floor?:number;quota_retry_in_seconds?:number;note?:string;telemetry?:{remaining?:number|null;used?:number|null;observed_at?:string};sports?:{sport:string;reason:string;cooldown_seconds:number;window_opens_at?:string|null}[]};
 type Provider={configured:boolean;daily_limit:number;reserved_today:number;unit:string;blocked_seconds:number;bookmakers:string[];last_response?:{checked_at?:string;http_status?:number;remaining?:string|null}|null};
@@ -30,7 +32,7 @@ export default async function Providers(){
  {!coverage.groups.length&&<p>No quote groups returned. Check telemetry availability and collection windows before assuming a model problem.</p>}
  {coverage.groups.map(g=><article key={`${g.source}:${g.sport}`} className="rounded-xl border border-slate-700 p-4"><h3 className="font-semibold">{g.source} · {g.sport.toUpperCase()}</h3><p>{g.offers} distinct observed offers → {g.quote_eligible} pass quote availability checks</p>
  <p className="text-amber-200">{Object.entries(g.blockers).map(([k,v])=>`${label(k)}: ${v}`).join(" · ")||"No quote-availability blockers in this sample"}</p>
- <p className="text-xs text-slate-400">Last quote: {g.last_observed_at||"unknown"} · Last confirmation: {g.last_confirmed_at||"unknown"}</p><details><summary className="text-sm">Observed markets ({g.markets.length})</summary><p className="text-xs">{g.markets.map(label).join(", ")}</p></details></article>)}
+ <p className="text-xs text-slate-400">Last quote: {g.last_observed_at||"unknown"} · Last confirmation: {g.last_confirmed_at||"unknown"}</p><Collapsible><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none text-sm"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Observed markets ({g.markets.length})</CollapsibleTrigger><CollapsibleContent><p className="text-xs">{g.markets.map(label).join(", ")}</p></CollapsibleContent></Collapsible></article>)}
  <p className="text-sm">Passing these checks is only the first gate. <a className="underline" href="/calibration">Calibration</a> shows model readiness; <a className="underline" href="/best-bets">Best Bets</a> shows actionable outputs.</p></section>
  </main>;
 }

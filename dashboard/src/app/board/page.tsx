@@ -1,5 +1,6 @@
 import { MarketBadge, PageHeader, formatPercent, formatPrice } from "@/components/ui";
 import { createApiLoader } from "@/lib/resilient-api";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Prop = { id: string; player_name: string; stat_type: string; source: string;
   line: number; over_price_american: number | null; under_price_american: number | null;
@@ -81,38 +82,38 @@ export default async function BoardPage() {
                 </p>
               ) : (
                 <div className="overflow-x-auto rounded-lg border border-slate-700">
-                  <table className="w-full min-w-[720px] text-left text-sm">
-                    <thead className="border-b border-slate-700 text-xs uppercase text-slate-500">
-                      <tr>
-                        <th className="px-3 py-3">Matchup</th>
-                        <th className="px-3 py-3">Market</th>
-                        <th className="px-3 py-3">Selection</th>
-                        <th className="px-3 py-3">Price</th>
-                        <th className="px-3 py-3">Model</th>
-                        <th className="px-3 py-3">Implied</th>
-                        <th className="px-3 py-3">EV%</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                  <Table className="w-full min-w-[720px] text-left text-sm">
+                    <TableHeader className="border-b border-slate-700 text-xs uppercase text-slate-500">
+                      <TableRow>
+                        <TableHead className="px-3 py-3">Matchup</TableHead>
+                        <TableHead className="px-3 py-3">Market</TableHead>
+                        <TableHead className="px-3 py-3">Selection</TableHead>
+                        <TableHead className="px-3 py-3">Price</TableHead>
+                        <TableHead className="px-3 py-3">Model</TableHead>
+                        <TableHead className="px-3 py-3">Implied</TableHead>
+                        <TableHead className="px-3 py-3">EV%</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {sportSignals.map((signal) => (
-                        <tr key={signal.id} className="border-b border-slate-800 last:border-0">
-                          <td className="px-3 py-3 text-slate-300">{signal.matchup}</td>
-                          <td className="px-3 py-3">
+                        <TableRow key={signal.id} className="border-b border-slate-800 last:border-0">
+                          <TableCell className="px-3 py-3 text-slate-300">{signal.matchup}</TableCell>
+                          <TableCell className="px-3 py-3">
                             <MarketBadge market={signal.market} />
-                          </td>
-                          <td className="px-3 py-3 font-medium text-slate-100">{signal.selection}</td>
-                          <td className="px-3 py-3 font-mono text-slate-300">{formatPrice(signal.price_american)}</td>
-                          <td className="px-3 py-3 font-mono text-slate-300">
+                          </TableCell>
+                          <TableCell className="px-3 py-3 font-medium text-slate-100">{signal.selection}</TableCell>
+                          <TableCell className="px-3 py-3 font-mono text-slate-300">{formatPrice(signal.price_american)}</TableCell>
+                          <TableCell className="px-3 py-3 font-mono text-slate-300">
                             {formatPercent(signal.model_probability * 100)}
-                          </td>
-                          <td className="px-3 py-3 font-mono text-slate-300">
+                          </TableCell>
+                          <TableCell className="px-3 py-3 font-mono text-slate-300">
                             {formatPercent(signal.implied_probability !== null ? signal.implied_probability * 100 : null)}
-                          </td>
-                          <td className="px-3 py-3 font-mono text-emerald-400">{signal.ev_percent.toFixed(1)}%</td>
-                        </tr>
+                          </TableCell>
+                          <TableCell className="px-3 py-3 font-mono text-emerald-400">{signal.ev_percent.toFixed(1)}%</TableCell>
+                        </TableRow>
                       ))}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               )}
             </div>
@@ -137,15 +138,15 @@ export default async function BoardPage() {
           <h3 className="mb-2 mt-6 text-sm uppercase text-slate-400">Player props · up to 40 qualified offers by edge</h3>
           {props.length === 0 ? <p className="text-sm text-slate-400">No fresh, model-qualified pregame props. Offers expire when stale; ingestion alone does not qualify a bet.</p> : (
             <div className="overflow-x-auto rounded-lg border border-slate-700">
-              <table className="w-full text-left text-sm">
-                <thead><tr><th className="p-3">Player / market</th><th className="p-3">Book / feed</th><th className="p-3">Line</th><th className="p-3">Over price / edge</th><th className="p-3">Under price / edge</th></tr></thead>
-                <tbody>{props.map(p => <tr key={p.id} className="border-t border-slate-800">
-                  <td className="p-3">{p.player_name} · {p.stat_type.replaceAll('_', ' ')}</td>
-                  <td className="p-3">{p.source}</td><td className="p-3">{p.line}</td>
-                  <td className="p-3">{formatPrice(p.over_price_american)} / {formatPercent(p.edge_percent)}</td>
-                  <td className="p-3">{formatPrice(p.under_price_american)} / {formatPercent(p.under_edge_percent)}</td>
-                </tr>)}</tbody>
-              </table>
+              <Table className="w-full text-left text-sm">
+                <TableHeader><TableRow><TableHead className="p-3">Player / market</TableHead><TableHead className="p-3">Book / feed</TableHead><TableHead className="p-3">Line</TableHead><TableHead className="p-3">Over price / edge</TableHead><TableHead className="p-3">Under price / edge</TableHead></TableRow></TableHeader>
+                <TableBody>{props.map(p => <TableRow key={p.id} className="border-t border-slate-800">
+                  <TableCell className="p-3">{p.player_name} · {p.stat_type.replaceAll('_', ' ')}</TableCell>
+                  <TableCell className="p-3">{p.source}</TableCell><TableCell className="p-3">{p.line}</TableCell>
+                  <TableCell className="p-3">{formatPrice(p.over_price_american)} / {formatPercent(p.edge_percent)}</TableCell>
+                  <TableCell className="p-3">{formatPrice(p.under_price_american)} / {formatPercent(p.under_edge_percent)}</TableCell>
+                </TableRow>)}</TableBody>
+              </Table>
             </div>
           )}
         </section>

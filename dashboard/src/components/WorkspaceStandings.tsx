@@ -1,5 +1,6 @@
 import { pct } from "@/lib/workspace";
 import type { StandingsView } from "@/lib/workspace-api.generated";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 - 20) % 10] ?? ["th", "st", "nd", "rd"][n % 100] ?? "th"}`;
 
@@ -28,20 +29,20 @@ export function WorkspaceStandings({ standings }: { standings: StandingsView | n
   return <section aria-label="Standings">
     <h2 className="text-lg font-semibold">Standings &amp; playoff odds</h2>
     <div className="workspace-scrollbar mt-3 overflow-x-auto rounded-xl border border-slate-800">
-      <table className="w-full min-w-[40rem] text-sm">
-        <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>{["#", "Team", "Record", "PF", "PA", "Proj. wins", "Playoffs", "1st seed"].map((h, i) => <th key={h} scope="col" className={`px-3 py-2 font-medium ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
-        <tbody>{standings.rows.map((r, i) => <tr key={r.roster_id} className={`border-t border-slate-800/70 ${r.is_mine ? "bg-emerald-500/10" : ""} ${standings.playoff_teams && i === standings.playoff_teams - 1 ? "border-b-2 border-b-slate-600" : ""}`}>
-          <td className="px-3 py-2 tabular-nums text-slate-500">{i + 1}</td>
-          <td className="px-3 py-2">{r.name ?? r.roster_id}{r.is_mine && <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-300">You</span>}</td>
-          <td className="px-3 py-2 text-right tabular-nums">{r.wins}–{r.losses}{r.ties ? `–${r.ties}` : ""}</td>
-          <td className="px-3 py-2 text-right tabular-nums">{r.points_for.toFixed(1)}</td>
-          <td className="px-3 py-2 text-right tabular-nums text-slate-400">{r.points_against.toFixed(1)}</td>
-          <td className="px-3 py-2 text-right tabular-nums">{r.projected_wins?.toFixed(1) ?? "—"}</td>
-          <td className="px-3 py-2 text-right"><span className="inline-flex items-center gap-2 tabular-nums">{r.playoff_odds != null ? pct(r.playoff_odds) : "—"}
-            <span aria-hidden="true" className="h-1.5 w-12 rounded bg-slate-800"><span className="block h-1.5 rounded bg-emerald-400" style={{ width: `${(r.playoff_odds ?? 0) * 100}%` }} /></span></span></td>
-          <td className="px-3 py-2 text-right tabular-nums text-slate-400">{r.first_seed_odds != null ? pct(r.first_seed_odds) : "—"}</td>
-        </tr>)}</tbody>
-      </table>
+      <Table className="w-full min-w-160 text-sm">
+        <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>{["#", "Team", "Record", "PF", "PA", "Proj. wins", "Playoffs", "1st seed"].map((h, i) => <TableHead key={h} scope="col" className={`px-3 py-2 font-medium ${i > 1 ? "text-right" : "text-left"}`}>{h}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{standings.rows.map((r, i) => <TableRow key={r.roster_id} className={`border-t border-slate-800/70 ${r.is_mine ? "bg-emerald-500/10" : ""} ${standings.playoff_teams && i === standings.playoff_teams - 1 ? "border-b-2 border-b-slate-600" : ""}`}>
+          <TableCell className="px-3 py-2 tabular-nums text-slate-500">{i + 1}</TableCell>
+          <TableCell className="px-3 py-2">{r.name ?? r.roster_id}{r.is_mine && <span className="ml-2 text-[10px] uppercase tracking-wider text-emerald-300">You</span>}</TableCell>
+          <TableCell className="px-3 py-2 text-right tabular-nums">{r.wins}–{r.losses}{r.ties ? `–${r.ties}` : ""}</TableCell>
+          <TableCell className="px-3 py-2 text-right tabular-nums">{r.points_for.toFixed(1)}</TableCell>
+          <TableCell className="px-3 py-2 text-right tabular-nums text-slate-400">{r.points_against.toFixed(1)}</TableCell>
+          <TableCell className="px-3 py-2 text-right tabular-nums">{r.projected_wins?.toFixed(1) ?? "—"}</TableCell>
+          <TableCell className="px-3 py-2 text-right"><span className="inline-flex items-center gap-2 tabular-nums">{r.playoff_odds != null ? pct(r.playoff_odds) : "—"}
+            <span aria-hidden="true" className="h-1.5 w-12 rounded-sm bg-slate-800"><span className="block h-1.5 rounded-sm bg-emerald-400" style={{ width: `${(r.playoff_odds ?? 0) * 100}%` }} /></span></span></TableCell>
+          <TableCell className="px-3 py-2 text-right tabular-nums text-slate-400">{r.first_seed_odds != null ? pct(r.first_seed_odds) : "—"}</TableCell>
+        </TableRow>)}</TableBody>
+      </Table>
     </div>
     <p className="mt-2 text-xs text-slate-500">{standings.remaining_games} games left · {standings.simulations.toLocaleString()} simulated seasons · line under the last playoff seed. {standings.note}</p>
   </section>;

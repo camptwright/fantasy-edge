@@ -1,6 +1,50 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  --color-slate-50: #f5f7fb;
+  --color-slate-100: #eef2f8;
+  --color-slate-200: #d9e0ec;
+  --color-slate-300: #b8c3d6;
+  --color-slate-400: #8d9ab3;
+  /* 500 is the muted text colour: at least 4.5:1 on the 900/950 page backgrounds (WCAG AA) */
+  --color-slate-500: #7886a3;
+  --color-slate-600: #3a4763;
+  --color-slate-700: #26324b;
+  --color-slate-800: #18233a;
+  --color-slate-900: #0e1729;
+  --color-slate-950: #070d1a;
+
+  --color-bg: #0b0f14;
+  --color-surface: #131a22;
+  --color-border: #212b36;
+  --color-accent: #22c55e;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+/* Tailwind 3 gave buttons a pointer cursor; v4 does not. Keep the old feel. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+}
+
 body { @apply bg-slate-950 text-slate-100; }
 /* Mobile: never let the page pan sideways (a panned or zoomed-out visual
    viewport makes fixed bars appear to detach). `clip`, unlike `hidden`, does

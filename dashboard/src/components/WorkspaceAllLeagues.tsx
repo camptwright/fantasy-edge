@@ -1,4 +1,5 @@
 import { dailyReview, fantasyToolHref, pct, pts, workspaceHref, type League, type Overview } from "@/lib/workspace";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Item = { league: League; overview: Overview | null };
 
@@ -55,14 +56,14 @@ export function WorkspaceAllLeagues({ items }: { items: Item[] }) {
       <p className="mt-1 text-xs text-slate-500">Rostered in more than one league; points are this week’s consensus where available, else the provider projection.</p>
       {!shared.length ? <p className="mt-3 rounded-xl border border-slate-800 p-4 text-sm text-slate-400">No player is on more than one of your rosters.</p> :
       <div className="workspace-scrollbar mt-3 overflow-x-auto rounded-xl border border-slate-800">
-        <table className="w-full min-w-[34rem] text-sm">
-          <thead className="bg-slate-900/70 text-xs text-slate-400"><tr><th scope="col" className="px-3 py-2 text-left font-medium">Player</th><th scope="col" className="px-3 py-2 text-left font-medium">Leagues</th><th scope="col" className="px-3 py-2 text-right font-medium">Week pts</th></tr></thead>
-          <tbody>{shared.map(r => <tr key={`${r.name}|${r.position}`} className="border-t border-slate-800/70">
-            <td className="px-3 py-2">{r.name}<span className="block text-[11px] text-slate-500">{r.position} · {r.team ?? "FA"}</span></td>
-            <td className="px-3 py-2"><ul className="flex flex-wrap gap-1">{r.leagues.map(l => <li key={l.name} className={`rounded-full px-2 py-0.5 text-[11px] ${l.started ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800 text-slate-400"}`}>{l.name} · {l.started ? "starting" : "bench"}</li>)}</ul></td>
-            <td className="px-3 py-2 text-right tabular-nums">{pts(r.leagues[0].points)}</td>
-          </tr>)}</tbody>
-        </table>
+        <Table className="w-full min-w-136 text-sm">
+          <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow><TableHead scope="col" className="px-3 py-2 text-left font-medium">Player</TableHead><TableHead scope="col" className="px-3 py-2 text-left font-medium">Leagues</TableHead><TableHead scope="col" className="px-3 py-2 text-right font-medium">Week pts</TableHead></TableRow></TableHeader>
+          <TableBody>{shared.map(r => <TableRow key={`${r.name}|${r.position}`} className="border-t border-slate-800/70">
+            <TableCell className="px-3 py-2">{r.name}<span className="block text-[11px] text-slate-500">{r.position} · {r.team ?? "FA"}</span></TableCell>
+            <TableCell className="px-3 py-2"><ul className="flex flex-wrap gap-1">{r.leagues.map(l => <li key={l.name} className={`rounded-full px-2 py-0.5 text-[11px] ${l.started ? "bg-emerald-500/15 text-emerald-200" : "bg-slate-800 text-slate-400"}`}>{l.name} · {l.started ? "starting" : "bench"}</li>)}</ul></TableCell>
+            <TableCell className="px-3 py-2 text-right tabular-nums">{pts(r.leagues[0].points)}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table>
       </div>}
     </section>
   </div>;

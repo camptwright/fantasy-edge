@@ -1,3 +1,6 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 export type PropResearch = {
   status: string;
   generated_at?: string;
@@ -22,15 +25,15 @@ export function FootballPropResearch({ data }: { data: PropResearch }) {
       <p>{s.scorer_reconciled_games} scorer-reconciled games</p>
       <p className="text-sm text-slate-400">Period families: {Object.entries(s.family_reconciled_games).map(([k,v]) => `${k}: ${v}`).join(" · ")}</p>
     </div>)}</div>
-    <details><summary className="cursor-pointer font-medium">Separate 2025 evaluation (2024 warm-up)</summary>
+    <Collapsible><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer font-medium"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Separate 2025 evaluation (2024 warm-up)</CollapsibleTrigger><CollapsibleContent>
       <p className="my-2 text-sm text-slate-400">Control: previous 20 eligible games. Candidate: previous 8. Lower error is better. These are not production-baseline or betting-return comparisons. Population is conditional on recorded participation.</p>
-      <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Market</th><th>Games</th><th>Metric</th><th>Control</th><th>Candidate</th></tr></thead>
-        <tbody>{data.metrics.map(m => <tr key={m.market} className="border-t border-slate-800"><td className="py-2">{m.market}</td><td>{m.games}</td><td>{m.metric}</td><td>{m.control.toFixed(4)}</td><td>{m.candidate.toFixed(4)}</td></tr>)}</tbody></table></div>
-    </details>
-    <details className="mt-4"><summary className="cursor-pointer font-medium">Settlement evidence &amp; remaining requirements</summary>
+      <div className="overflow-x-auto"><Table className="w-full text-left text-sm"><TableHeader><TableRow><TableHead>Market</TableHead><TableHead>Games</TableHead><TableHead>Metric</TableHead><TableHead>Control</TableHead><TableHead>Candidate</TableHead></TableRow></TableHeader>
+        <TableBody>{data.metrics.map(m => <TableRow key={m.market} className="border-t border-slate-800"><TableCell className="py-2">{m.market}</TableCell><TableCell>{m.games}</TableCell><TableCell>{m.metric}</TableCell><TableCell>{m.control.toFixed(4)}</TableCell><TableCell>{m.candidate.toFixed(4)}</TableCell></TableRow>)}</TableBody></Table></div>
+    </CollapsibleContent></Collapsible>
+    <Collapsible className="mt-4"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer font-medium"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Settlement evidence &amp; remaining requirements</CollapsibleTrigger><CollapsibleContent>
       {data.settlement_rules?.rules.map(r => <div key={r.id} className="mt-3 text-sm"><a className="text-cyan-300 underline" href={r.source} target="_blank" rel="noreferrer">{r.book} / {r.product}</a><p>{r.status}: {r.participation.replaceAll("_", " ")}</p><p className="text-slate-400">Unresolved: {r.unresolved.join(", ").replaceAll("_", " ")}</p></div>)}
       {data.limitations?.map(x => <p key={x} className="mt-2 text-sm text-slate-400">{x}</p>)}
       <p className="mt-3 text-sm text-amber-200">Promotion blockers: {data.promotion_blockers?.join(", ").replaceAll("_", " ") || "Evidence not loaded"}</p>
-    </details>
+    </CollapsibleContent></Collapsible>
   </section>;
 }

@@ -1,5 +1,8 @@
 import { PageHeader, SportBadge, MarketBadge } from "@/components/ui";
 import { Suspense } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 // Static generation happens during the image build, before the API and its
 // database are available - same reasoning as the Board/Recommendations pages.
@@ -109,21 +112,21 @@ function BrierBar({ score }: { score: number | null }) {
 async function PropReadinessPanel({ report }: { report: Promise<PropReadiness | null> }) {
   const readiness = await report;
   return (
-      <details className="mb-6 rounded-lg border border-slate-700 bg-slate-900/40 p-4">
-        <summary className="cursor-pointer font-semibold text-slate-100">NCAAF prop coverage and blockers</summary>
+      <Collapsible className="mb-6 rounded-lg border border-slate-700 bg-slate-900/40 p-4">
+        <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer font-semibold text-slate-100"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />NCAAF prop coverage and blockers</CollapsibleTrigger><CollapsibleContent>
         <p className="my-3 text-xs text-slate-400">{readiness?.note || "Readiness data unavailable. Missing coverage is not zero coverage; retry shortly."}</p>
         <p className="mb-3 text-xs text-slate-400">Historical backfill: up to 50 games hourly. Research: {readiness?.research_at ? timeAgo(readiness.research_at) : "awaiting first report"}.</p>
-        {readiness && <div className="overflow-x-auto"><table className="w-full text-left text-sm text-slate-300">
-          <thead className="text-xs uppercase text-slate-500"><tr>{["Prop", "Status", "Qualified / quotes", "History rows / games", "Reason"].map(t => <th className="p-2" key={t}>{t}</th>)}</tr></thead>
-          <tbody>{readiness.families.map(row => <tr key={row.stat_type} className="border-t border-slate-800">
-            <td className="p-2">{row.stat_type.replaceAll("_", " ")}</td>
-            <td className="p-2">{row.status.replaceAll("_", " ")}</td>
-            <td className="p-2 font-mono">{row.qualified_quotes} / {row.quotes}</td>
-            <td className="p-2 font-mono">{row.historical_rows} / {row.historical_games}</td>
-            <td className="p-2 text-xs text-slate-400">{row.reason}</td>
-          </tr>)}</tbody>
-        </table></div>}
-      </details>
+        {readiness && <div className="overflow-x-auto"><Table className="w-full text-left text-sm text-slate-300">
+          <TableHeader className="text-xs uppercase text-slate-500"><TableRow>{["Prop", "Status", "Qualified / quotes", "History rows / games", "Reason"].map(t => <TableHead className="p-2" key={t}>{t}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{readiness.families.map(row => <TableRow key={row.stat_type} className="border-t border-slate-800">
+            <TableCell className="p-2">{row.stat_type.replaceAll("_", " ")}</TableCell>
+            <TableCell className="p-2">{row.status.replaceAll("_", " ")}</TableCell>
+            <TableCell className="p-2 font-mono">{row.qualified_quotes} / {row.quotes}</TableCell>
+            <TableCell className="p-2 font-mono">{row.historical_rows} / {row.historical_games}</TableCell>
+            <TableCell className="p-2 text-xs text-slate-400">{row.reason}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+      </CollapsibleContent></Collapsible>
   );
 }
 
@@ -169,20 +172,20 @@ export default async function CalibrationPage({searchParams}:{searchParams:Promi
           {odds.quota_blocked && <p>Guard retry in approximately {Math.ceil(odds.quota_retry_in_seconds / 3600)} hours.</p>}
           <p className="mt-2 text-xs text-slate-400">{odds.note}</p></>}
       </section>
-      <details className="mb-6 rounded-lg border border-slate-700 bg-slate-900/40 p-4">
-        <summary className="cursor-pointer font-semibold text-slate-100">Forecast context evidence</summary>
+      <Collapsible className="mb-6 rounded-lg border border-slate-700 bg-slate-900/40 p-4">
+        <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer font-semibold text-slate-100"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Forecast context evidence</CollapsibleTrigger><CollapsibleContent>
         <p className="my-3 text-xs text-slate-400">{context?.note || "Context-readiness data unavailable."}</p>
         {context?.latest_capture_at && <p className="mb-3 text-xs text-slate-400">Latest forecast capture: {timeAgo(context.latest_capture_at)} · {context.player_forecasts} player forecasts.</p>}
-        {context && <div className="overflow-x-auto"><table className="w-full text-left text-sm text-slate-300">
-          <thead className="text-xs uppercase text-slate-500"><tr>{["Input", "Status", "Captured evidence", "Safeguard"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
-          <tbody>{context.inputs.map(input => <tr key={input.name} className="border-t border-slate-800">
-            <td className="p-2">{input.name}</td>
-            <td className="p-2">{input.status.replaceAll("_", " ")}</td>
-            <td className="p-2 font-mono text-xs">{input.forecast_records_with_evidence !== undefined ? `${input.forecast_records_with_evidence} forecasts · ${input.headline_references ?? 0} refs` : input.report_records === undefined ? "—" : `${input.report_records} reports`}</td>
-            <td className="p-2 text-xs text-slate-400">{input.note}</td>
-          </tr>)}</tbody>
-        </table></div>}
-      </details>
+        {context && <div className="overflow-x-auto"><Table className="w-full text-left text-sm text-slate-300">
+          <TableHeader className="text-xs uppercase text-slate-500"><TableRow>{["Input", "Status", "Captured evidence", "Safeguard"].map(label => <TableHead key={label} className="p-2">{label}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{context.inputs.map(input => <TableRow key={input.name} className="border-t border-slate-800">
+            <TableCell className="p-2">{input.name}</TableCell>
+            <TableCell className="p-2">{input.status.replaceAll("_", " ")}</TableCell>
+            <TableCell className="p-2 font-mono text-xs">{input.forecast_records_with_evidence !== undefined ? `${input.forecast_records_with_evidence} forecasts · ${input.headline_references ?? 0} refs` : input.report_records === undefined ? "—" : `${input.report_records} reports`}</TableCell>
+            <TableCell className="p-2 text-xs text-slate-400">{input.note}</TableCell>
+          </TableRow>)}</TableBody>
+        </Table></div>}
+      </CollapsibleContent></Collapsible>
       <Suspense fallback={<p role="status" className="mb-6 text-slate-400">Loading NCAAF prop coverage and blockers…</p>}>
         <PropReadinessPanel report={readinessReport} />
       </Suspense>
@@ -203,41 +206,41 @@ export default async function CalibrationPage({searchParams}:{searchParams:Promi
         <p className="mb-4 text-xs leading-relaxed text-slate-400">{live.note || "Waiting for the first grading report. No performance claim is available yet."}</p>
         <p className="mb-3">Production capture: {live.capture_freshness?.status||"unknown"} · {live.capture_freshness?.captured_at||"no verified successful capture"}{live.capture_freshness?.stale?" — needs attention; fresh grading does not imply fresh forecasts":""}</p>
         <nav className="mb-4 flex flex-wrap gap-4"><span>{live.report_count??live.reports.length} report groups · showing up to 50 from offset {offset}</span>{offset>0&&<a href={`/calibration?offset=${Math.max(0,offset-50)}`}>Previous reports</a>}{live.next_offset!=null&&<a href={`/calibration?offset=${live.next_offset}`}>Next reports</a>}</nav>
-        {live.unresolved_evidence && live.unresolved_evidence.unique_outcomes > 0 && <details className="mb-4 rounded border border-amber-800/60 bg-amber-950/20 p-3 text-sm">
-          <summary className="cursor-pointer font-medium text-amber-200">
+        {live.unresolved_evidence && live.unresolved_evidence.unique_outcomes > 0 && <Collapsible className="mb-4 rounded-sm border border-amber-800/60 bg-amber-950/20 p-3 text-sm">
+          <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer font-medium text-amber-200"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />
             {live.unresolved_evidence.unique_outcomes} unique outcomes need verified result evidence
-          </summary>
+          </CollapsibleTrigger><CollapsibleContent>
           <p className="mt-2 text-xs text-amber-100/70">{live.unresolved_evidence.note}</p>
           <p className="mt-2 text-xs text-amber-100/70">
             {Object.entries(live.unresolved_evidence.counts).map(([reason, count]) => `${count} ${reason.replaceAll("_", " ")}`).join(" · ")}
             {live.unresolved_evidence.truncated ? " · showing a bounded sample; see the shared missing-result queue" : ""}
           </p>
-          <div className="mt-3 max-h-72 overflow-auto"><table className="w-full text-left text-xs text-slate-300">
-            <thead className="sticky top-0 bg-slate-950 text-slate-500"><tr>{["Sport / event", "Market", "Evidence gap", "Observed player stats"].map(label => <th key={label} className="p-2">{label}</th>)}</tr></thead>
-            <tbody>{live.unresolved_evidence.items.map((row, index) => <tr key={`${row.game_id}-${row.player_id}-${row.market}-${index}`} className="border-t border-slate-800">
-              <td className="p-2 uppercase">{row.sport}<br/><span className="font-mono normal-case text-slate-500">{row.espn_event_id || row.mlb_game_pk || row.game_id.slice(0, 8)}</span></td>
-              <td className="p-2">{row.market.replaceAll("_", " ")}</td>
-              <td className="p-2">{row.reason.replaceAll("_", " ")}</td>
-              <td className="p-2 text-slate-400">{row.available_player_stats.length ? row.available_player_stats.join(", ") : "none"}</td>
-            </tr>)}</tbody>
-          </table></div>
-        </details>}
+          <div className="mt-3 max-h-72 overflow-auto"><Table className="w-full text-left text-xs text-slate-300">
+            <TableHeader className="sticky top-0 bg-slate-950 text-slate-500"><TableRow>{["Sport / event", "Market", "Evidence gap", "Observed player stats"].map(label => <TableHead key={label} className="p-2">{label}</TableHead>)}</TableRow></TableHeader>
+            <TableBody>{live.unresolved_evidence.items.map((row, index) => <TableRow key={`${row.game_id}-${row.player_id}-${row.market}-${index}`} className="border-t border-slate-800">
+              <TableCell className="p-2 uppercase">{row.sport}<br/><span className="font-mono normal-case text-slate-500">{row.espn_event_id || row.mlb_game_pk || row.game_id.slice(0, 8)}</span></TableCell>
+              <TableCell className="p-2">{row.market.replaceAll("_", " ")}</TableCell>
+              <TableCell className="p-2">{row.reason.replaceAll("_", " ")}</TableCell>
+              <TableCell className="p-2 text-slate-400">{row.available_player_stats.length ? row.available_player_stats.join(", ") : "none"}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table></div>
+        </CollapsibleContent></Collapsible>}
         {live.reports.length > 0 && <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-xs uppercase text-slate-500"><tr>
-              {["Sport / market", "Model", "Graded / games", "Brier", "Log loss", "Coverage"].map(label => <th key={label} className="p-2">{label}</th>)}
-            </tr></thead>
-            <tbody>{live.reports.map(row => <tr key={`${row.sport}-${row.kind}-${row.market}-${row.model_version}`} className="border-t border-slate-800 text-slate-300">
-              <td className="p-2"><span className="uppercase">{row.sport}</span> · {row.kind}<br/>{row.market.replaceAll("_", " ")}</td>
-              <td className="p-2 font-mono" title={row.model_version}>{row.model_version.slice(0, 8)}<br/><span className="text-xs text-slate-500">recorded version</span></td>
-              <td className="p-2 font-mono">{row.sample_size} / {row.independent_games}</td>
-              <td className="p-2 font-mono">{row.brier_score?.toFixed(4) ?? "—"}
+          <Table className="w-full text-left text-sm">
+            <TableHeader className="text-xs uppercase text-slate-500"><TableRow>
+              {["Sport / market", "Model", "Graded / games", "Brier", "Log loss", "Coverage"].map(label => <TableHead key={label} className="p-2">{label}</TableHead>)}
+            </TableRow></TableHeader>
+            <TableBody>{live.reports.map(row => <TableRow key={`${row.sport}-${row.kind}-${row.market}-${row.model_version}`} className="border-t border-slate-800 text-slate-300">
+              <TableCell className="p-2"><span className="uppercase">{row.sport}</span> · {row.kind}<br/>{row.market.replaceAll("_", " ")}</TableCell>
+              <TableCell className="p-2 font-mono" title={row.model_version}>{row.model_version.slice(0, 8)}<br/><span className="text-xs text-slate-500">recorded version</span></TableCell>
+              <TableCell className="p-2 font-mono">{row.sample_size} / {row.independent_games}</TableCell>
+              <TableCell className="p-2 font-mono">{row.brier_score?.toFixed(4) ?? "—"}
                 {row.paired_baseline_samples ? <div className="text-xs text-slate-500">Baseline {row.paired_baseline_brier?.toFixed(4)} ({row.paired_baseline_samples} paired)</div> : null}
-              </td>
-              <td className="p-2 font-mono">{row.log_loss?.toFixed(4) ?? "—"}</td>
-              <td className="p-2 text-xs">{Object.entries(row.counts).map(([key, n]) => `${n} ${key.replaceAll("_", " ")}`).join(" · ")}</td>
-            </tr>)}</tbody>
-          </table>
+              </TableCell>
+              <TableCell className="p-2 font-mono">{row.log_loss?.toFixed(4) ?? "—"}</TableCell>
+              <TableCell className="p-2 text-xs">{Object.entries(row.counts).map(([key, n]) => `${n} ${key.replaceAll("_", " ")}`).join(" · ")}</TableCell>
+            </TableRow>)}</TableBody>
+          </Table>
         </div>}
       </section>
 

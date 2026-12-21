@@ -1,5 +1,6 @@
 import { engineWeeks, playerProfileHref, pts, type Overview, environmentLabel } from "@/lib/workspace";
 import type { PlayerDetail } from "@/lib/workspace-api.generated";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const POSITION_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
 export const byPosition = (a: PlayerDetail, b: PlayerDetail) =>
@@ -13,11 +14,11 @@ function heat(points: number) {
 }
 
 export function EngineCells({ player, first, count }: { player: PlayerDetail; first: number; count: number }) {
-  return <>{engineWeeks(player, first, count).map((cell, i) => <td key={i} className="px-0.5 py-1.5 text-center">
+  return <>{engineWeeks(player, first, count).map((cell, i) => <TableCell key={i} className="px-0.5 py-1.5 text-center">
     {cell ? <span title={`Week ${cell.week} · ${environmentLabel(cell.environment)}`}
-      className={`inline-block min-w-10 rounded px-1.5 py-1 text-xs tabular-nums ${heat(cell.points)} ${cell.environment === "market_line" ? "" : "opacity-70 ring-1 ring-inset ring-slate-600"}`}>{cell.points.toFixed(1)}</span>
+      className={`inline-block min-w-10 rounded-sm px-1.5 py-1 text-xs tabular-nums ${heat(cell.points)} ${cell.environment === "market_line" ? "" : "opacity-70 ring-1 ring-inset ring-slate-600"}`}>{cell.points.toFixed(1)}</span>
       : <span className="text-xs text-slate-500" title="No projected game: bye, not modeled, unavailable, or game already started">—</span>}
-  </td>)}</>;
+  </TableCell>)}</>;
 }
 
 export function specialistAvailable(player: PlayerDetail) {
@@ -28,9 +29,9 @@ export function specialistAvailable(player: PlayerDetail) {
 export function SpecialistCells({player,first,count}: {player:PlayerDetail;first:number;count:number}) {
   return <>{Array.from({length:count},(_,i)=> {
     const week=first+i, cell=player.specialist_ros_research?.weeks?.find(w=>w.week===week);
-    return <td key={week} className="px-0.5 py-1.5 text-center">{cell
-      ? <span className="inline-block min-w-10 rounded border border-amber-800 px-1.5 py-1 text-xs tabular-nums text-amber-200" title={`W${week} · constant-role specialist history research, not promoted${cell.kickoff ? '' : ' · kickoff not announced'}`}>{cell.points.toFixed(1)}{!cell.kickoff && <span aria-label="kickoff pending">*</span>}</span>
-      : <span className="text-xs text-slate-500" title="No bound scheduled game in specialist research; not a zero">—</span>}</td>;
+    return <TableCell key={week} className="px-0.5 py-1.5 text-center">{cell
+      ? <span className="inline-block min-w-10 rounded-sm border border-amber-800 px-1.5 py-1 text-xs tabular-nums text-amber-200" title={`W${week} · constant-role specialist history research, not promoted${cell.kickoff ? '' : ' · kickoff not announced'}`}>{cell.points.toFixed(1)}{!cell.kickoff && <span aria-label="kickoff pending">*</span>}</span>
+      : <span className="text-xs text-slate-500" title="No bound scheduled game in specialist research; not a zero">—</span>}</TableCell>;
   })}</>;
 }
 
@@ -46,29 +47,29 @@ export function WorkspaceOutlook({ overview }: { overview: Overview }) {
   const modeled = players.filter(p => p.engine_status === "research" || p.engine_status === "research_partial_scoring" || specialistAvailable(p));
   return <section className="mt-8" aria-label="Roster outlook">
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-lg font-semibold">Roster outlook <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
+      <h2 className="text-lg font-semibold">Roster outlook <span className="ml-1 rounded-sm bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
       <p className="text-xs text-slate-500">Conditional on playing · outlined cells have no market line yet</p>
     </div>
     {!modeled.length ? <p role="status" className="rounded-xl border border-slate-800 p-4 text-sm text-slate-400">No engine research is attached to this snapshot (stale, not yet generated, or no QB/RB/WR/TE resolved). Missing is not zero.</p> :
     <div className="workspace-scrollbar overflow-x-auto rounded-xl border border-slate-800">
-      <table className="w-full min-w-[36rem] text-sm">
-        <thead className="bg-slate-900/70 text-xs text-slate-400"><tr>
-          <th scope="col" className="px-3 py-2 text-left font-medium">Player</th>
-          {Array.from({ length: count }, (_, i) => <th key={i} scope="col" className="px-0.5 py-2 text-center font-medium">W{first + i}</th>)}
-          <th scope="col" className="px-3 py-2 text-right font-medium">ROS</th>
-        </tr></thead>
-        <tbody>{players.map(p => <tr key={p.player_id} className="border-t border-slate-800/70">
-          <th scope="row" className="max-w-[12rem] px-3 py-1.5 text-left font-normal">
+      <Table className="w-full min-w-xl text-sm">
+        <TableHeader className="bg-slate-900/70 text-xs text-slate-400"><TableRow>
+          <TableHead scope="col" className="px-3 py-2 text-left font-medium">Player</TableHead>
+          {Array.from({ length: count }, (_, i) => <TableHead key={i} scope="col" className="px-0.5 py-2 text-center font-medium">W{first + i}</TableHead>)}
+          <TableHead scope="col" className="px-3 py-2 text-right font-medium">ROS</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>{players.map(p => <TableRow key={p.player_id} className="border-t border-slate-800/70">
+          <TableHead scope="row" className="max-w-48 px-3 py-1.5 text-left font-normal">
             <a href={playerProfileHref(overview.league_id, p.player_id)} className="block truncate font-medium hover:text-emerald-300 hover:underline">{p.name}</a>
             <span className="text-[11px] text-slate-500">{p.position ?? "?"} · {p.team ?? "FA"}{p.injury_status ? <span className="text-amber-300"> · {p.injury_status}</span> : null}</span>
             {specialistAvailable(p) && <span className="block text-[10px] text-amber-200">Specialist history research · {p.specialist_ros_research?.games} observed games</span>}
-          </th>
+          </TableHead>
           {p.engine_status.startsWith("research") ? <EngineCells player={p} first={first} count={count} />
             : specialistAvailable(p) ? <SpecialistCells player={p} first={first} count={count} />
-            : <td colSpan={count} className="px-2 text-center text-xs text-slate-500">{['K','DEF','DST'].includes(p.position ?? '') ? 'Specialist history incomplete' : "No engine research"}</td>}
-          <td className="px-3 text-right tabular-nums">{pts(specialistAvailable(p) ? p.specialist_ros_research?.conditional_ros_points : p.engine_ros_points)}<span className="block text-[10px] text-slate-500">{specialistAvailable(p) ? `${p.specialist_ros_research?.remaining_games} g · conditional` : p.engine_ros_games ? `${p.engine_ros_games} g` : ""}</span></td>
-        </tr>)}</tbody>
-      </table>
+            : <TableCell colSpan={count} className="px-2 text-center text-xs text-slate-500">{['K','DEF','DST'].includes(p.position ?? '') ? 'Specialist history incomplete' : "No engine research"}</TableCell>}
+          <TableCell className="px-3 text-right tabular-nums">{pts(specialistAvailable(p) ? p.specialist_ros_research?.conditional_ros_points : p.engine_ros_points)}<span className="block text-[10px] text-slate-500">{specialistAvailable(p) ? `${p.specialist_ros_research?.remaining_games} g · conditional` : p.engine_ros_games ? `${p.engine_ros_games} g` : ""}</span></TableCell>
+        </TableRow>)}</TableBody>
+      </Table>
     </div>}
     {players.some(specialistAvailable) && <p className="mt-2 text-xs text-amber-200/80">Amber K/DST estimates use existing league-scored history, held constant per game and conditional on playing. They are not promoted engine forecasts or injury-return probabilities. * Kickoff not announced. Missing cells are not zero.</p>}
   </section>;

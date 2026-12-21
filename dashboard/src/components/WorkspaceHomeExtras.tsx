@@ -10,7 +10,7 @@ const ACTIONS = [
 /** FantasyPros My Playbook-style quick actions. */
 export function QuickActions({ overview }: { overview: Overview }) {
   return <nav aria-label="Quick actions" className="mt-6 grid grid-cols-4 gap-2 sm:gap-3">{ACTIONS.map(([tool, label, d]) =>
-    <a key={tool} href={fantasyToolHref(tool, overview.league_id)} className="flex flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 py-4 text-xs font-medium text-slate-200 hover:border-emerald-500/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 sm:text-sm">
+    <a key={tool} href={fantasyToolHref(tool, overview.league_id)} className="flex flex-col items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/60 py-4 text-xs font-medium text-slate-200 hover:border-emerald-500/60 focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-emerald-300 sm:text-sm">
       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>{label}
     </a>)}</nav>;
 }
@@ -25,7 +25,7 @@ export function PositionStrength({ overview }: { overview: Overview }) {
   const ring = s.overall_rank != null && s.teams ? 1 - (s.overall_rank - 1) / Math.max(1, s.teams - 1) : 0;
   return <section aria-label="Positional strength" className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
     <div className="flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-lg font-semibold">League strength <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
+      <h2 className="text-lg font-semibold">League strength <span className="ml-1 rounded-sm bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
       <p className="text-xs text-slate-500">Best starters by position, rest-of-season engine points vs every roster</p>
     </div>
     <div className="mt-4 flex flex-wrap items-center gap-6">
@@ -34,7 +34,7 @@ export function PositionStrength({ overview }: { overview: Overview }) {
           <circle cx="18" cy="18" r="15.5" fill="none" className="stroke-emerald-400" strokeWidth="3" strokeLinecap="round" strokeDasharray={`${ring * 97.4} 97.4`} /></svg>
         <span className="absolute inset-0 grid place-items-center text-center"><span><span className="block text-3xl font-bold">{s.overall_rank ? ordinal(s.overall_rank) : "—"}</span><span className="text-[10px] text-slate-400">of {s.teams || "?"}</span></span></span>
       </div>
-      <dl className="min-w-[14rem] flex-1 space-y-2">{s.positions.map(p => <div key={p.position} className="grid grid-cols-[2.5rem_1fr_3rem] items-center gap-3 text-sm">
+      <dl className="min-w-56 flex-1 space-y-2">{s.positions.map(p => <div key={p.position} className="grid grid-cols-[2.5rem_1fr_3rem] items-center gap-3 text-sm">
         <dt className="font-medium text-slate-300">{p.position}</dt>
         <dd className="h-2 overflow-hidden rounded-full bg-slate-700"><div className={`h-full rounded-full ${BAR[p.position] ?? "bg-slate-400"}`} style={{ width: `${p.value != null && p.league_best ? (p.value / p.league_best) * 100 : 0}%` }} /></dd>
         <dd className="text-right tabular-nums text-slate-300">{p.rank ? ordinal(p.rank) : "—"}</dd>

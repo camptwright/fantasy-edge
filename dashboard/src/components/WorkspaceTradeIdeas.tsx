@@ -1,16 +1,18 @@
 import { playerProfileHref, pts } from "@/lib/workspace";
 import type { TradeIdeas } from "@/lib/workspace-api.generated";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 /** FantasyPros-style Trade Finder: one-for-one trades that help both starting lineups. Research only. */
 export function WorkspaceTradeIdeas({ ideas, league }: { ideas: TradeIdeas | null; league: string }) {
   if (!ideas) return <p role="status" className="rounded-xl border border-amber-800 p-4 text-sm">Trade ideas unavailable. This is a service error, not a lack of trades.</p>;
   return <section aria-label="Trade ideas" className="rounded-2xl border border-slate-800 bg-slate-900/40 p-5">
     <div className="flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-lg font-semibold">Trade finder <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Win–win research</span></h2>
+      <h2 className="text-lg font-semibold">Trade finder <span className="ml-1 rounded-sm bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Win–win research</span></h2>
       {ideas.status === "research" && <p className="text-xs text-slate-400">{ideas.mutual_trades} trades help both lineups · top {ideas.rows.length}</p>}
     </div>
     {!!ideas.evaluated_weeks?.length && <p className="mt-2 text-xs text-slate-400">Comparable horizon: weeks {ideas.evaluated_weeks.join(', ')}.{!!ideas.excluded_weeks?.length && <> Weeks {ideas.excluded_weeks.join(', ')} are excluded after the first unannounced kickoff. This is a partial-horizon comparison, not a full-season trade value.</>}</p>}
-    {!!ideas.coverage_blockers?.length && <details className="mt-2 text-xs text-slate-400"><summary className="cursor-pointer">Coverage limits</summary><ul>{ideas.coverage_blockers.map((b,i)=><li key={i}>{String(b.name ?? 'Player')} · W{String(b.week)} · {String(b.reason ?? 'missing evidence').replaceAll('_',' ')}</li>)}</ul></details>}
+    {!!ideas.coverage_blockers?.length && <Collapsible className="mt-2 text-xs text-slate-400"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Coverage limits</CollapsibleTrigger><CollapsibleContent><ul>{ideas.coverage_blockers.map((b,i)=><li key={i}>{String(b.name ?? 'Player')} · W{String(b.week)} · {String(b.reason ?? 'missing evidence').replaceAll('_',' ')}</li>)}</ul></CollapsibleContent></Collapsible>}
     {!!ideas.excluded_partner_rosters && <p className="mt-1 text-xs text-slate-500">{ideas.excluded_partner_rosters} partner rosters withheld for incomplete coverage within this horizon.</p>}
     {ideas.status !== "research" || !ideas.rows.length ? <p className="mt-3 text-sm text-slate-400">{ideas.status === "research" ? "No one-for-one trade improves both starting lineups right now." : `Not available (${ideas.status.replaceAll("_", " ")}).`}</p> :
     <ol className="mt-4 space-y-2">{ideas.rows.map((r, i) => {
@@ -27,7 +29,7 @@ export function WorkspaceTradeIdeas({ ideas, league }: { ideas: TradeIdeas | nul
         <dl className="mt-3 grid gap-2 text-xs sm:grid-cols-2">
           {([["Your lineup", r.my_gain, "bg-emerald-400"], [r.partner ?? "Their lineup", r.their_gain, "bg-sky-400"]] as const).map(([label, value, tone]) => <div key={label}>
             <dt className="flex justify-between text-slate-400"><span>{label}</span><span className="tabular-nums text-slate-200">+{value.toFixed(1)} pts</span></dt>
-            <dd aria-hidden="true" className="mt-1 h-1.5 rounded bg-slate-800"><span className={`block h-1.5 rounded ${tone}`} style={{ width: `${(value / top) * 100}%` }} /></dd>
+            <dd aria-hidden="true" className="mt-1 h-1.5 rounded-sm bg-slate-800"><span className={`block h-1.5 rounded-sm ${tone}`} style={{ width: `${(value / top) * 100}%` }} /></dd>
           </div>)}
         </dl>
         <p className="mt-2 text-[11px] text-slate-500">Over {r.weeks} remaining weeks · engine ROS {pts(r.give.engine_ros_points)} → {pts(r.get.engine_ros_points)}

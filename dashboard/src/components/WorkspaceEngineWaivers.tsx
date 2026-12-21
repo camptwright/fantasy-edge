@@ -1,5 +1,7 @@
 import { playerProfileHref, pts, type Overview } from "@/lib/workspace";
 import { SosStars } from "./OutcomeCharts";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 const TIER: Record<string, [string, string]> = {
   priority: ["Priority", "bg-emerald-400 text-slate-950"], consider: ["Consider", "bg-emerald-400/20 text-emerald-200"],
@@ -32,7 +34,7 @@ export function WorkspaceEngineWaivers({ overview }: { overview: Overview }) {
     ? `Rolling waivers · your priority ${view.waiver_position} of ${view.teams}` : view.waiver_type === "unknown" ? "Waiver order not supplied by this platform" : `Waiver type: ${view.waiver_type.replaceAll("_", " ")}`;
   return <section className="mt-6" aria-label="Waiver guidance">
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
-      <h2 className="text-lg font-semibold">Waiver guidance <span className="ml-1 rounded bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
+      <h2 className="text-lg font-semibold">Waiver guidance <span className="ml-1 rounded-sm bg-sky-500/15 px-2 py-0.5 align-middle text-[11px] font-medium uppercase tracking-wider text-sky-300">Engine research</span></h2>
       <p className="text-xs text-slate-400">{priority}{view.waiver_clear_days != null ? ` · dropped players clear in ${view.waiver_clear_days} days` : ""}</p>
     </div>
     <nav aria-label="Waiver starting week" className="mb-3 flex gap-2">
@@ -83,15 +85,15 @@ export function WorkspaceEngineWaivers({ overview }: { overview: Overview }) {
         {row.add.position !== "K" && row.add.position !== "DEF" && <p className="mt-2 flex flex-wrap gap-3"><SosStars stars={row.add.sos_ros_stars} label="Schedule ROS" /><SosStars stars={row.add.sos_next4_stars} label="Next 4" /></p>}
         <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-slate-400">{row.reasons.map(r => <li key={r}>{r}</li>)}</ul>
         {!!row.weekly?.length && <p className="mt-3 flex flex-wrap gap-2 text-xs" aria-label="Weekly lineup impact">{row.weekly.map(w =>
-          <span key={w.week} className="rounded bg-slate-800 px-2 py-1 text-slate-300">W{w.week} <span className={w.gain > 0 ? "text-emerald-300" : w.gain < 0 ? "text-amber-300" : "text-slate-400"}>{signed(w.gain)}</span>{w.add_status === "verified_bye" ? " · bye" : w.add_status === "confirmed_unavailable" ? " · unavailable" : ""}</span>)}</p>}
+          <span key={w.week} className="rounded-sm bg-slate-800 px-2 py-1 text-slate-300">W{w.week} <span className={w.gain > 0 ? "text-emerald-300" : w.gain < 0 ? "text-amber-300" : "text-slate-400"}>{signed(w.gain)}</span>{w.add_status === "verified_bye" ? " · bye" : w.add_status === "confirmed_unavailable" ? " · unavailable" : ""}</span>)}</p>}
         {row.needed_by_week != null && <p className="mt-2 text-xs text-slate-400">Useful by Week {row.needed_by_week}{row.target_game_kickoff ? ` · kickoff ${new Date(row.target_game_kickoff).toLocaleString("en-US", {timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit"})} CT` : ""}. Check your platform’s claim deadline.</p>}
-        {!!row.alternative_drops?.length && <details className="mt-3 text-xs text-slate-400">
-          <summary className="cursor-pointer hover:text-slate-200">Compare other drops</summary>
+        {!!row.alternative_drops?.length && <Collapsible className="mt-3 text-xs text-slate-400">
+          <CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer hover:text-slate-200"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Compare other drops</CollapsibleTrigger><CollapsibleContent>
           <ul className="mt-2 space-y-1">{row.alternative_drops.map(drop => <li key={drop.drop_id} className="flex justify-between gap-3">
             <a href={playerProfileHref(overview.league_id, drop.drop_id)} className="hover:text-emerald-300 hover:underline">{drop.name ?? drop.drop_id}</a>
             <span>{signed(drop.lineup_gain)} lineup pts</span>
           </li>)}</ul>
-        </details>}
+        </CollapsibleContent></Collapsible>}
       </li>;
     })}</ol>}
     {!!view.protected?.length && <p className="mt-3 text-xs text-slate-400">Never suggested as drops: {view.protected.map(p => `${p.name}${p.reserve_slot ? ` (${p.reserve_slot})` : ""}`).join(", ")}. Players in IR or taxi slots stay on your roster.</p>}
@@ -102,6 +104,6 @@ export function WorkspaceEngineWaivers({ overview }: { overview: Overview }) {
           {t.player.name} <span className="text-slate-500">{t.player.position}</span><span className="tabular-nums text-emerald-300">+{t.adds.toLocaleString()}</span></a></li>)}</ul>
       <p className="mt-2 text-[11px] text-slate-500">Crowd signal from Sleeper, shown for context; it does not change the guidance above.</p>
     </div>}
-    <details className="mt-3 text-xs text-slate-500"><summary className="cursor-pointer">How waiver planning works</summary><p className="mt-2">{view.tier_rule} Each row compares your best offensive lineup over the selected {weeks} weeks with and without the swap. Verified byes and confirmed absences count as zero; missing projections withhold the comparison. Forecasts are conditional on playing. Candidates are the top engine-projected unrostered players in this snapshot.</p></details>
+    <Collapsible className="mt-3 text-xs text-slate-500"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />How waiver planning works</CollapsibleTrigger><CollapsibleContent><p className="mt-2">{view.tier_rule} Each row compares your best offensive lineup over the selected {weeks} weeks with and without the swap. Verified byes and confirmed absences count as zero; missing projections withhold the comparison. Forecasts are conditional on playing. Candidates are the top engine-projected unrostered players in this snapshot.</p></CollapsibleContent></Collapsible>
   </section>;
 }

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { pct, playerProfileHref, pts } from "@/lib/workspace";
 import type { AccuracyWeek, MatchupSide, Starter } from "@/lib/workspace-api.generated";
+import { Button } from "@/components/ui/button";
 
 const CHIP: Record<string, string> = { QB: "bg-rose-400/20 text-rose-200", RB: "bg-sky-400/20 text-sky-200", WR: "bg-emerald-400/20 text-emerald-200",
   TE: "bg-amber-400/20 text-amber-200", K: "bg-violet-400/20 text-violet-200", DEF: "bg-slate-500/30 text-slate-200" };
@@ -33,15 +34,15 @@ export function WorkspaceMatchupBoard({ mine, opponent, league, season }: { mine
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="text-sm font-semibold">Starters</h3>
       <div role="group" aria-label="Lineup view" className="flex rounded-lg border border-slate-700 p-0.5 text-xs">
-        {(["current", "optimal"] as const).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
-          className={`min-h-9 rounded-md px-3 capitalize ${view === v ? "bg-slate-700 text-white" : "text-slate-400"}`}>{v === "optimal" ? "Optimal (hindsight)" : "Current"}</button>)}
+        {(["current", "optimal"] as const).map(v => <Button variant="plain" size="none" key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}
+          className={`min-h-9 rounded-md px-3 capitalize ${view === v ? "bg-slate-700 text-white" : "text-slate-400"}`}>{v === "optimal" ? "Optimal (hindsight)" : "Current"}</Button>)}
       </div>
     </div>
     <ol className="mt-3 space-y-1">{Array.from({ length: rows }, (_, i) => {
       const slot = left[i]?.slot ?? right[i]?.slot ?? "";
       return <li key={i} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-lg bg-slate-900/60 px-3 py-2">
         <Cell s={left[i]} align="left" league={league} />
-        <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${CHIP[slot] ?? "bg-gradient-to-r from-sky-400/20 to-emerald-400/20 text-slate-200"}`}>{slot.replace("SUPER_FLEX", "SF").replace("REC_FLEX", "RFX")}</span>
+        <span className={`rounded-sm px-1.5 py-0.5 text-[10px] font-semibold ${CHIP[slot] ?? "bg-linear-to-r from-sky-400/20 to-emerald-400/20 text-slate-200"}`}>{slot.replace("SUPER_FLEX", "SF").replace("REC_FLEX", "RFX")}</span>
         <Cell s={right[i]} align="right" league={league} />
       </li>;
     })}</ol>

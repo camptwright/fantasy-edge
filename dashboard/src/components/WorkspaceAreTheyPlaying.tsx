@@ -1,6 +1,8 @@
 import { playerProfileHref, type Overview } from "@/lib/workspace";
 import type { PlayerDetail } from "@/lib/workspace-api.generated";
 import { ABSENT_STATUSES, normalizeStatus } from "@/lib/availability";
+import { ChevronRight } from "lucide-react"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 
 type Verdict = { label: string; tone: "bad" | "warn" | "ok" | "done"; detail: string };
 const TONE = { bad: "bg-rose-500/15 text-rose-200", warn: "bg-amber-500/15 text-amber-200", ok: "bg-emerald-500/15 text-emerald-200", done: "bg-slate-700 text-slate-300" };
@@ -52,12 +54,12 @@ export function WorkspaceAreTheyPlaying({ overview }: { overview: Overview }) {
       <span title={v.detail} className="hidden max-w-[45%] truncate text-xs text-slate-400 sm:inline">{v.detail}</span>
       <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${TONE[v.tone]}`}>{v.label}</span>
     </li>)}</ul>
-    <details className="mt-2 text-xs text-slate-500"><summary className="cursor-pointer">Availability evidence</summary>
+    <Collapsible className="mt-2 text-xs text-slate-500"><CollapsibleTrigger className="group/collapsible flex w-full items-center gap-1.5 text-left outline-none cursor-pointer"><ChevronRight aria-hidden className="size-3.5 shrink-0 transition-transform group-data-[panel-open]/collapsible:rotate-90" />Availability evidence</CollapsibleTrigger><CollapsibleContent>
       <p className="mt-2">Scheduled means a game is linked; confirm final inactives before kickoff.</p>
       <ul className="mt-2 space-y-1">{rows.map(({p,v}) => { const evidence = p as PlayerDetail & {practice_observed_at?: string | null; practice_evidence_status?: string | null};
         return <li key={p.player_id}>{p.name}: {v.detail}{p.game_availability_observed_at ? ` Event report checked ${when(p.game_availability_observed_at)}.` : ""}
           {evidence.practice_observed_at ? ` Practice report dated ${when(evidence.practice_observed_at)}.` : ""}
           {evidence.practice_evidence_status && evidence.practice_evidence_status !== "matched_fresh_report" ? ` Practice unavailable: ${evidence.practice_evidence_status.replaceAll("_", " ")}.` : ""}</li>; })}</ul>
-    </details>
+    </CollapsibleContent></Collapsible>
   </section>;
 }

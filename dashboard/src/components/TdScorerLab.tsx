@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 /** Anytime-touchdown scorer lab: engine v2 touchdown rates blended with the market by position. */
 type TdPlayer = { player_id: string; name: string; position: string; team: string | null; probability: number;
   fair_price: number | null; v2_probability: number; market_probability: number | null;
@@ -27,13 +28,13 @@ export function TdScorerLab({ data, top = 12 }: { data: TdLabData; top?: number 
     {!games.length ? <p role="status" className="rounded-lg border border-slate-700 p-4 text-sm text-slate-300">No upcoming games with engine v2 projections yet. The board fills in as the slate is projected.</p>
       : games.map(g => <article key={g.game_id} className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
         <h3 className="font-semibold text-slate-100">{g.away ?? "?"} at {g.home ?? "?"} <span className="text-sm font-normal text-slate-400">· week {g.week} · {new Date(g.kickoff).toUTCString()}</span></h3>
-        <div className="mt-2 overflow-x-auto"><table className="w-full text-left text-sm"><thead className="text-xs text-slate-400"><tr>{["Player", "TD chance", "Fair price", "Engine v2", "Market", "Best price"].map(h => <th key={h} className="py-2 pr-4">{h}</th>)}</tr></thead>
-          <tbody>{g.players.slice(0, top).map(p => <tr key={p.player_id} className="border-t border-slate-800 text-slate-200">
-            <td className="py-2 pr-4">{p.name} <span className="text-xs text-slate-500">{p.position}{p.team ? ` · ${p.team}` : ""}</span></td>
-            <td className="pr-4 font-medium">{pct(p.probability)}</td><td className="pr-4">{price(p.fair_price)}</td>
-            <td className="pr-4 text-slate-400">{pct(p.v2_probability)}</td><td className="pr-4 text-slate-400">{pct(p.market_probability)}</td>
-            <td className="pr-4">{price(p.best_price)}{p.best_book ? <span className="block text-xs text-slate-500">{p.best_book}</span> : null}</td>
-          </tr>)}</tbody></table></div>
+        <div className="mt-2 overflow-x-auto"><Table className="w-full text-left text-sm"><TableHeader className="text-xs text-slate-400"><TableRow>{["Player", "TD chance", "Fair price", "Engine v2", "Market", "Best price"].map(h => <TableHead key={h} className="py-2 pr-4">{h}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{g.players.slice(0, top).map(p => <TableRow key={p.player_id} className="border-t border-slate-800 text-slate-200">
+            <TableCell className="py-2 pr-4">{p.name} <span className="text-xs text-slate-500">{p.position}{p.team ? ` · ${p.team}` : ""}</span></TableCell>
+            <TableCell className="pr-4 font-medium">{pct(p.probability)}</TableCell><TableCell className="pr-4">{price(p.fair_price)}</TableCell>
+            <TableCell className="pr-4 text-slate-400">{pct(p.v2_probability)}</TableCell><TableCell className="pr-4 text-slate-400">{pct(p.market_probability)}</TableCell>
+            <TableCell className="pr-4">{price(p.best_price)}{p.best_book ? <span className="block text-xs text-slate-500">{p.best_book}</span> : null}</TableCell>
+          </TableRow>)}</TableBody></Table></div>
       </article>)}
   </section>;
 }
