@@ -281,6 +281,29 @@ graded); with a closing line 0.5510 -> 0.5507 (market 0.5417); tournament
 [-0.013, +0.004]). Settings were not re-tuned. Forecasts frozen before
 2026-12-20 used the old ratings and stay in the prospective record.
 
+### Re-tuned on clean data: `ncaab-eff-v2` (2026-12-21)
+
+Full grid on 2011-2017 again (carryover now up to 1.2 because 1.0 had won on
+the edge). Same winner: prior 4 games, carryover 1.0, no half-life. Only
+sigma moved, 11.12 -> 11.86 (the fake 0-0 games had made margins look
+tighter). Version bumped to `ncaab-eff-v2`, which starts a new prospective
+record; the v1 record stays.
+
+| Test | v1 settings | v2 |
+| --- | --- | --- |
+| Regular season 2018-26, all | 0.5487 | 0.5483 |
+| With closing line (market 0.5417) | 0.5507 | 0.5502 |
+| Tournament games | 0.5517 | 0.5518 |
+| Tournament with line (market 0.5562) | 0.551 | 0.5509, CI [-0.013, +0.003] |
+
+Pools (same 2010-2026 backtest, realised P(first)):
+
+| Others | Fair | Max points | Optimised | Optimised, ESPN seasons 2023-26 |
+| --- | --- | --- | --- | --- |
+| 10 | 9.1% | 21.2% | 21.1% | 5.4% (max points 6.5%) |
+| 50 | 2.0% | 2.5% | 3.1% | 11.9% (one 2026 win) |
+| 250 | 0.4% | 0.0% | 0.0% | 0.0% |
+
 ### Tried and rejected: blowout damping (2026-12-18)
 
 `Params.blowout_cap` / `blowout_slope` damp per-100 margins beyond a cap

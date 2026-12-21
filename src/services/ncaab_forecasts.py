@@ -34,8 +34,8 @@ from src.services.ncaab_ratings import GameRow, Params, Ratings, fit, possession
 from src.utils.odds_math import normal_cdf, remove_vig_two_way
 
 SPORT = "ncaab"
-VERSION = "ncaab-eff-v1"  # bump with PARAMS: a new version starts a new prospective record
-PARAMS = Params(prior_games=4.0, carryover=1.0, half_life_days=None, sigma=11.12)  # tuned 2011-2017, see research_ncaab_model.py
+VERSION = "ncaab-eff-v2"  # bump with PARAMS: a new version starts a new prospective record
+PARAMS = Params(prior_games=4.0, carryover=1.0, half_life_days=None, sigma=11.86)  # tuned 2011-2017 on clean data 2026-12-21 (v1: sigma 11.12), see research_ncaab_model.py
 MARKET_SIGMA = 10.46  # closing spread -> win probability, fitted on 2018-2026 regular seasons
 MIN_DAYS = 30  # game-days before the review gives a verdict
 EASTERN = ZoneInfo("America/New_York")

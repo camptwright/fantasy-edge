@@ -64,7 +64,7 @@ POOL_SIZES = (10, 50, 250)
 PUBLIC_SEASONS = (2023, 2024, 2025, 2026)  # ESPN still serves Tournament Challenge pick rates for these
 GRID = {
     "prior_games": (2.0, 4.0, 8.0),
-    "carryover": (0.4, 0.6, 0.8, 1.0),
+    "carryover": (0.4, 0.6, 0.8, 1.0, 1.2),  # 1.0 won on the edge before
     "half_life_days": (None, 60.0, 30.0),
 }
 
