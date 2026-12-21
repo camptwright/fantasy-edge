@@ -304,6 +304,28 @@ Pools (same 2010-2026 backtest, realised P(first)):
 | 50 | 2.0% | 2.5% | 3.1% | 11.9% (one 2026 win) |
 | 250 | 0.4% | 0.0% | 0.0% | 0.0% |
 
+### March Madness dry run (2026-12-21)
+
+`scripts/ncaab_pool.py --pool-size 25` with v2 ratings, run on the
+production server against ESPN's real bracket and pick rates for 2023-2026
+(ratings as of 2026-03-17 for 2026, 03-13 for the others). Every team
+matched and each run took about 8 s. Recommended champions: Houston (2023,
+2024), Duke (2025), Michigan (2026, who won).
+
+Why the pools look bad on ESPN seasons: one result per season decides
+everything, and that result is whether the picked champion wins. In 2023-25
+the model's champion (Houston, Houston, Duke) lost, so every entry scored
+near zero; the optimiser made the same pick as max points in most of them.
+Four seasons cannot separate skill from luck here.
+
+The real finding is in all 16 seasons: the optimiser's own P(win) is too
+high (10 others: 25.5% estimated vs 21.1% realised; 50: 7.4% vs 3.1%; 250:
+2.4% vs 0.0%). The simulation treats the model's probabilities as true, so
+it overrates its edge over the public, most in big pools. Possible fix
+before March: shrink the simulated probabilities toward seed or market odds,
+then check the estimate against the realised share. Until then, treat the
+printed P(win) as an upper bound.
+
 ### Tried and rejected: blowout damping (2026-12-18)
 
 `Params.blowout_cap` / `blowout_slope` damp per-100 margins beyond a cap
