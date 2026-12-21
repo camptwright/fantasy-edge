@@ -20,6 +20,17 @@
   --color-surface: #131a22;
   --color-border: #212b36;
   --color-accent: #22c55e;
+
+  /* Tailwind 3's fixed line heights: v4's are ratios, which children with
+     their own text-[11px] inherit and shrink by, compacting every dense table. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
 }
 
 /*
@@ -43,19 +54,26 @@
 /* Tailwind 3 gave buttons a pointer cursor; v4 does not. Keep the old feel. */
 @layer base {
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+  /* v4's reset zeroes all padding; v3 left table cells their 1px browser padding */
+  :where(td, th) { padding: 1px; }
 }
 
-body { @apply bg-slate-950 text-slate-100; }
-/* Mobile: never let the page pan sideways (a panned or zoomed-out visual
-   viewport makes fixed bars appear to detach). `clip`, unlike `hidden`, does
-   not turn html/body into a scroll container, which would also break fixed. */
-html, body { overflow-x: clip; }
+/* Element and :where() rules live in the base layer so utility classes still win, as they did in v3.
+   (v4 ranks unlayered CSS above every layer.) */
+@layer base {
+  body { @apply bg-slate-950 text-slate-100; }
+  /* Mobile: never let the page pan sideways (a panned or zoomed-out visual
+     viewport makes fixed bars appear to detach). `clip`, unlike `hidden`, does
+     not turn html/body into a scroll container, which would also break fixed. */
+  html, body { overflow-x: clip; }
+  /* Keyboard: one visible focus ring everywhere (classes can still override). */
+  :where(a, button, summary, select, input, textarea, [tabindex]):focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; border-radius: 4px; }
+  /* Inline links in tables and lists get a 24px hit area (WCAG 2.2 target size). */
+  :where(td, th, li, dd, dt) :where(a) { display: inline-flex; align-items: center; min-height: 24px; }
+}
+
 /* Fixed mobile bars get their own compositing layer and no backdrop blur:
    WebKit lags blurred fixed elements during momentum scrolling. */
 .fixed-bar { transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; }
 .workspace-scrollbar { scrollbar-width: none; }
 .workspace-scrollbar::-webkit-scrollbar { display: none; }
-/* Keyboard: one visible focus ring everywhere (classes can still override). */
-:where(a, button, summary, select, input, textarea, [tabindex]):focus-visible { outline: 2px solid #6ee7b7; outline-offset: 2px; border-radius: 4px; }
-/* Inline links in tables and lists get a 24px hit area (WCAG 2.2 target size). */
-:where(td, th, li, dd, dt) :where(a) { display: inline-flex; align-items: center; min-height: 24px; }
