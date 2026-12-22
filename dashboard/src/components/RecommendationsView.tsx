@@ -232,7 +232,7 @@ export function RecommendationsView({
       </div>
 
       <aside
-        className={`fixed inset-x-0 bottom-0 z-40 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-slate-700 bg-slate-950 shadow-2xl transition-transform duration-200 lg:static lg:top-6 lg:h-fit lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-lg lg:border lg:border-slate-700 lg:bg-slate-900/40 lg:shadow-none ${
+        className={`fixed inset-x-0 bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-30 max-h-[75vh] overflow-y-auto rounded-t-2xl border-t border-slate-700 bg-slate-950 shadow-2xl transition-transform duration-200 lg:static lg:top-6 lg:h-fit lg:max-h-none lg:translate-y-0 lg:overflow-visible lg:rounded-lg lg:border lg:border-slate-700 lg:bg-slate-900/40 lg:shadow-none ${
           mobileSlipOpen ? "translate-y-0" : "translate-y-[calc(100%-3.25rem)]"
         }`}
       >
@@ -293,7 +293,7 @@ export function RecommendationsView({
                   {result.skipped_legs.length} leg(s) could not be priced and were skipped.
                 </p>
               )}
-              <p className="text-xs text-slate-600">Legs assumed independent - not a correlated joint model.</p>
+              <p className="text-xs text-slate-500">Legs assumed independent - not a correlated joint model.</p>
             </div>
           )}
         </div>
