@@ -49,9 +49,28 @@ _TABLES = (
 )
 
 
+_postgres_missing = False
+
+
+async def _skip_without_postgres(engine) -> None:
+    """Skip DB tests on a machine with no test database (e.g. the pre-push hook); fail in CI."""
+    global _postgres_missing
+    if not _postgres_missing:
+        try:
+            async with engine.connect():
+                return
+        except OSError:
+            if os.environ.get("CI"):
+                raise
+            _postgres_missing = True
+    await engine.dispose()
+    pytest.skip("needs Postgres at TEST_DATABASE_URL (`docker compose up -d postgres`)")
+
+
 @pytest_asyncio.fixture
 async def db() -> AsyncSession:
     engine = create_async_engine(TEST_DB_URL, poolclass=NullPool)
+    await _skip_without_postgres(engine)
     factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
     try:
         # Hold a separate connection for the test's lifetime: ingesters commit
