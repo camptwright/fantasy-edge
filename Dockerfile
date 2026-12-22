@@ -6,7 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 # libgomp is required by both xgboost and lightgbm at import time; without it
 # they fail with an opaque "libgomp.so.1: cannot open shared object file".
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# upgrade: the base image lags Debian security fixes
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
       build-essential libgomp1 curl poppler-utils \
  && rm -rf /var/lib/apt/lists/*
 

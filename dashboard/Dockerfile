@@ -18,6 +18,8 @@ RUN node scripts/release-provenance.cjs source > release-source.json \
 FROM node:22-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
+# The server runs with node alone; the bundled npm and corepack only add (vulnerable) packages
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 RUN useradd --create-home --uid 1001 nextjs
 COPY --from=builder /app/public* ./public
 COPY --from=builder --chown=nextjs:nextjs /app/.next/standalone ./
