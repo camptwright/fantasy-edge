@@ -39,10 +39,19 @@ function favourite(g: NcaabGame) {
   };
 }
 
+const STATUS: Record<string, string> = {
+  in_progress: "Live",
+  final: "Final",
+  cancelled: "Cancelled",
+  postponed: "Postponed",
+};
+
 function Result({ g }: { g: NcaabGame }) {
   if (g.home_score == null || g.away_score == null)
     return (
-      <span className="whitespace-nowrap text-slate-400">{g.status === "scheduled" ? tipTime(g.tip) : g.status}</span>
+      <span className="whitespace-nowrap text-slate-400">
+        {g.status === "scheduled" ? tipTime(g.tip) : (STATUS[g.status] ?? g.status.replaceAll("_", " "))}
+      </span>
     );
   const right = g.home_score > g.away_score === g.model_home >= 0.5;
   return (

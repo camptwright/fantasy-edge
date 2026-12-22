@@ -56,7 +56,7 @@ test('college hoops lab shows the model next to Pinnacle, the record and the top
   const game = (id, day, extra) => ({game_id: id, day, tip: '2026-12-21T23:00:00Z', status: 'scheduled', home: 'Duke', away: 'Army',
     neutral: false, model_home: 0.9, pinnacle_home: 0.8, margin: 15.2, home_score: null, away_score: null, ...extra});
   const data = {version: 'ncaab-eff-v2', today: '2026-12-21',
-    games: [game('a', '2026-12-21'), game('b', '2026-12-20', {status: 'final', model_home: 0.3, pinnacle_home: null, home_score: 70, away_score: 60})],
+    games: [game('a', '2026-12-21'), game('c', '2026-12-21', {status: 'in_progress', home: 'Kansas'}), game('b', '2026-12-20', {status: 'final', model_home: 0.3, pinnacle_home: null, home_score: 70, away_score: 60})],
     ratings: {as_of: '2026-12-21', top: [{team: 'Duke', net: 30.1, off: 125.2, def: 95.1, tempo: 68, games: 12}]},
     record: [{id: 'r', name: 'x', benchmark: 'Pinnacle (last pre-tip moneyline)', metric: 'log loss', verdict: 'insufficient_data',
       n: 45, clusters: 1, minimum: 30, candidate_log_loss: 0.48, benchmark_log_loss: 0.5}]};
@@ -67,4 +67,6 @@ test('college hoops lab shows the model next to Pinnacle, the record and the top
   assert.match(html, /vs Pinnacle.*Still collecting/s);
   assert.match(html, /1 of 30 game days/);
   assert.match(html, /\+30\.1/);
+  assert.match(html, />Live</);
+  assert.doesNotMatch(html, /in_progress/);
 });
