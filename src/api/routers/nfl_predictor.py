@@ -25,7 +25,7 @@ async def weather_context_status():
 @router.get('/experiments/missing-results')
 async def missing_results(db: AsyncSession = Depends(get_db),
                           limit: int = Query(default=200,ge=1,le=500),
-                          offset: int = Query(default=0,ge=0)):
+                          offset: int = Query(default=0, ge=0, le=1_000_000)):
     from src.services.missing_result_queue import queue
     return await queue(db,limit=limit,offset=offset)
 ARTIFACT = Path(__file__).resolve().parents[3]/'config'/'nfl_predictor_lab.json'
@@ -46,7 +46,7 @@ async def football_prop_research():
 
 @router.get('/experiments/college-players')
 async def college_players(compact: bool = False, team: str | None = Query(default=None,max_length=200),
-                          offset: int = Query(default=0,ge=0), limit: int = Query(default=50,ge=1,le=100)):
+                          offset: int = Query(default=0, ge=0, le=1_000_000), limit: int = Query(default=50,ge=1,le=100)):
     from src.services.college_player_lab import latest
     from src.services.college_prospective import latest as prospective
     from src.services.college_lab_view import compact as display

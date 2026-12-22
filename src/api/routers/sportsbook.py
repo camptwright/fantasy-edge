@@ -360,7 +360,7 @@ def compact_prop(row):
 
 @router.get('/props/live')
 async def live_props(sport: str | None = None, limit: int = Query(200, ge=1, le=200),
-                     offset: int = Query(0, ge=0), db: AsyncSession = Depends(get_db)):
+                     offset: int = Query(0, ge=0, le=1_000_000), db: AsyncSession = Depends(get_db)):
     rows = [r for r in await prop_rows(db, sport, live_only=True) if r['actionable']]
     rows.sort(key=lambda r: (-max(r['edge_percent'] if r['edge_percent'] is not None else -1e9,
                                   r['under_edge_percent'] if r['under_edge_percent'] is not None else -1e9), r['id']))
@@ -369,7 +369,7 @@ async def live_props(sport: str | None = None, limit: int = Query(200, ge=1, le=
 
 @router.get('/props/history')
 async def prop_history(sport: str | None = None, limit: int = Query(100, ge=1, le=200),
-                       offset: int = Query(0, ge=0), db: AsyncSession = Depends(get_db)):
+                       offset: int = Query(0, ge=0, le=1_000_000), db: AsyncSession = Depends(get_db)):
     return await prop_rows(db, sport, history_page=(offset,limit))
 
 
@@ -1089,7 +1089,7 @@ async def recommendations(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
 @router.get("/calibration/live")
 async def live_calibration(db: AsyncSession = Depends(get_db), compact: bool = False,
                            limit: int = Query(default=50,ge=1,le=200),
-                           offset: int = Query(default=0,ge=0)) -> dict[str, Any]:
+                           offset: int = Query(default=0, ge=0, le=1_000_000)) -> dict[str, Any]:
     from src.services.forecast_evidence import latest_grade,compact_grade,capture_status
     payload=await latest_grade(db)
     if compact:payload=compact_grade(payload,limit,offset)
@@ -1175,7 +1175,7 @@ async def result_repair_status(db: AsyncSession = Depends(get_db)):
 
 
 @router.get('/calibration/result-completeness')
-async def result_completeness(sport: str | None = None, offset: int = Query(0, ge=0),
+async def result_completeness(sport: str | None = None, offset: int = Query(0, ge=0, le=1_000_000),
                               db: AsyncSession = Depends(get_db)):
     from src.services.result_completeness import status
     return await status(db, sport=sport, offset=offset)

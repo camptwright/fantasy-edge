@@ -7,7 +7,8 @@ from collections import Counter
 
 import httpx
 import json
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy import select
@@ -117,6 +118,14 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Fantasy Edge", version="0.1.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(PerformanceMiddleware)
+
+
+@app.middleware("http")
+async def reject_nul_characters(request: Request, call_next):
+    # Postgres text can't hold NUL, so one in a path or query value would surface as a 500
+    if "\x00" in request.url.path or any("\x00" in v for v in request.query_params.values()):
+        return JSONResponse(status_code=400, content={"detail": "NUL character in request"})
+    return await call_next(request)
 
 
 @app.get('/operations/performance', dependencies=[Depends(require_fantasy_token)])
@@ -390,7 +399,7 @@ class TradeRosterRequest(TradeEvaluateRequest):
 
 @app.get("/api/v1/fantasy/leagues/{league_id}/player-values", dependencies=[Depends(require_fantasy_token)])
 async def fantasy_player_values(league_id: str, db: AsyncSession = Depends(get_db),
-                               offset: int = Query(default=0, ge=0),
+                               offset: int = Query(default=0, ge=0, le=1_000_000),
                                limit: int = Query(default=50, ge=1, le=100),compact: bool = False) -> dict:
     from src.services.fantasy_request_models import build
     from src.services.fantasy_values import value_board, suggestions
