@@ -22,7 +22,6 @@ import json
 from collections import defaultdict
 from datetime import datetime, timezone
 
-import numpy as np
 from sqlalchemy import select
 
 import src.services.projection_engine as engine
@@ -79,7 +78,7 @@ async def run(league_id):
         engine.league_priors = variant(mode)
         out[mode] = {str(s): evaluate(history, slates, weights_by_stat, engine.DEFAULT, keys) for s, keys in seasons.items()}
     engine.league_priors = original
-    p, s, t = (engine.league_priors(
+    p, _s, t = (engine.league_priors(
         {k: v for k, v in history.players.items()}, history.positions,
         history.teams, engine.DEFAULT)[1], None, fractions(history.players, history.positions, history.teams))
     out["share_priors_now"] = {pos: {st: round(v, 4) for st, v in d.items()} for pos, d in p.items()}

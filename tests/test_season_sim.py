@@ -71,7 +71,6 @@ def test_weekly_strength_dips_for_a_bye_heavy_week_within_the_clip():
 
 @pytest.mark.asyncio
 async def test_standings_endpoint_uses_snapshots_and_schedule(db, monkeypatch):
-    from fastapi import Response
     from src.api.routers import workspace
     from src.models.sleeper import SleeperLeague, SleeperLeagueSnapshot
     db.add(SleeperLeague(league_id="L", sport="nfl", name="Test", season="2026", status="in_season", roster_positions=["QB"],

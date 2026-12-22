@@ -6,7 +6,6 @@ arbitrary URLs. The empty registry is deliberate until real evidence is availabl
 """
 import hashlib
 import json
-from datetime import datetime
 from pathlib import Path
 from src.services.settlement_binding import bind
 from src.utils.odds_math import american_to_decimal

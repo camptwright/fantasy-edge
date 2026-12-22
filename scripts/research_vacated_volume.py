@@ -129,7 +129,6 @@ async def run(league_id):
 
     base = grade(0.0)
     bmap = {(r[0], r[4]): r for r in base}
-    changed_keys = None
     out = {"ruled_out_matched": sum(len(v) for v in out_ids.values())}
     for alpha in (0.0, 0.25, 0.5, 0.75, 1.0):
         rows = grade(alpha)

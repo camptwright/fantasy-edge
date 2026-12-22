@@ -1,11 +1,9 @@
 """Own-roster-only read model with exact identity and bounded history queries."""
-import json
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from sqlalchemy import select, or_
 from src.models.sleeper import SleeperLeague, SleeperRoster, SleeperLeagueSnapshot
-from src.models.identity import Player, PlayerExternalId, Team
+from src.models.identity import Team
 from src.models.facts import Game, PlayerGameStat
 from src.services.result_eligibility import no_pending_correction
 from src.services.roster_stat_model import STATS, USAGE, RECIPE, forecast

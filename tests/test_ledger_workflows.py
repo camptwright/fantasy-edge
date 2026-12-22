@@ -2,14 +2,14 @@ import hashlib
 from copy import deepcopy
 from datetime import timedelta
 from types import SimpleNamespace
-from uuid import uuid4, UUID
+from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import select, func, text
 from src.models.base import utcnow
-from src.models.facts import Game, TeamMarketLine, QuoteAvailability, PlayerPropLine
+from src.models.facts import Game, QuoteAvailability, PlayerPropLine
 from src.models.identity import Player
-from src.models.ledger import LedgerBet, LedgerEvent
+from src.models.ledger import LedgerBet
 from src.api.routers.ledger import Entry, record
 from src.api.routers.ledger_imports import ImportBatch, preview_receipts, commit_receipts
 from src.services.ledger_quotes import resolve_quote

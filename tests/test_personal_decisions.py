@@ -7,7 +7,6 @@ import pytest
 from src.services.personal_decisions import freeze, grade_participant, request_key, create, history, InvalidDecision
 from src.services.personal_decisions import decision_impact
 from src.services.fantasy_score_history import scoring_hash
-from src.services.forecast_evidence import digest
 
 NOW = datetime(2026, 10, 18, 12, tzinfo=timezone.utc)
 

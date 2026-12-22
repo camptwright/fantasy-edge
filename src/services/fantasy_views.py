@@ -1,7 +1,6 @@
 """Compatibility views of the single fantasy decision source."""
 from fastapi import HTTPException
 from src.services.fantasy_request_models import build
-from src.services.fantasy_decision_models import optimize
 from datetime import datetime, timezone
 from pathlib import Path
 from config.settings import get_settings

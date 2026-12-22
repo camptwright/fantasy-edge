@@ -1,6 +1,5 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-import pytest
 from src.services.fantasy_decision_models import optimize, waiver_moves, historical_candidate, ros_value, trade_comparison
 
 def player(pid,pos,points):

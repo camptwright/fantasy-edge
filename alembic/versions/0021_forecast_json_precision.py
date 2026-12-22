@@ -1,6 +1,5 @@
 """Preserve JSON numeric representation for content-addressed evidence."""
 from alembic import op
-import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import JSON,JSONB
 revision='0021_forecast_json_precision'
 down_revision='0020_forecast_archives'

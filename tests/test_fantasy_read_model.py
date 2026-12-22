@@ -1,5 +1,4 @@
 from datetime import datetime,timezone,timedelta
-from sqlalchemy import text
 from src.models.facts import Game
 from src.services.fantasy_read_model import refresh,read,expires,revision
 

@@ -44,7 +44,6 @@ def power(p):
 
 def shin(p):
     total = sum(p)
-    n = len(p)
 
     def probs(z):
         return [(math.sqrt(z ** 2 + 4 * (1 - z) * x ** 2 / total) - z) / (2 * (1 - z)) for x in p]

@@ -1,5 +1,4 @@
 """Resolve immutable quote IDs server-side; never parse a selection label."""
-from uuid import UUID
 from fastapi import HTTPException
 from src.models.facts import Game, PlayerPropLine, TeamMarketLine
 from src.models.identity import Player, Team

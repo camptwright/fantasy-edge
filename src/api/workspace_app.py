@@ -17,6 +17,7 @@ from src.api.routers.workspace import router
 from src.api.routers.research_evidence import router as research_evidence_router
 from src.db.client import get_db
 from src.api.performance import PerformanceMiddleware, snapshot
+from src.api.routers.operations_reads import router as operations_reads_router
 
 
 @asynccontextmanager
@@ -49,7 +50,6 @@ app = FastAPI(title='Fantasy Edge workspace preview', lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(router, dependencies=[Depends(require_fantasy_token)])
 app.include_router(research_evidence_router, dependencies=[Depends(require_fantasy_token)])
-from src.api.routers.operations_reads import router as operations_reads_router
 app.include_router(operations_reads_router, dependencies=[Depends(require_fantasy_token)])
 app.add_middleware(PerformanceMiddleware)
 

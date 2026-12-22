@@ -69,7 +69,7 @@ async def collect(db):
                          'selected':len(selected),'unknown_kickoffs':sum(g.game_time is None for g in rows[:500])}
     semaphore=asyncio.Semaphore(3)
     async with httpx.AsyncClient(timeout=12) as client:
-        from src.services.football_venue_coordinates import dataset,match,SOURCE
+        from src.services.football_venue_coordinates import dataset,match
         try:coordinate_rows,coordinate_hash=await dataset(client)
         except (httpx.HTTPError,ValueError):coordinate_rows,coordinate_hash=[],None
         async def one(game):

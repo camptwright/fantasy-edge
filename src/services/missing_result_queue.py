@@ -13,10 +13,8 @@ from config.settings import get_settings
 from src.models.facts import Game, PlayerGameStat
 from src.models.governance import ResultSyncState
 from src.models.identity import Player
-from starlette.concurrency import run_in_threadpool
 from src.services.result_eligibility import no_pending_correction
 from src.services.stat_identity import canonical_stat
-from src.services.forecast_grading import cohort_from_payloads
 
 
 def classify(game_status, player_rows, stat_present, pending):

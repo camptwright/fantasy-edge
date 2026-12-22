@@ -2,9 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 import httpx
-from sqlalchemy import select
 from config.settings import get_settings
-from src.models.facts import Game
 
 
 def validate(events, season):

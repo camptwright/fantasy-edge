@@ -7,7 +7,7 @@ from statistics import fmean
 from sqlalchemy import select, text
 from config.settings import get_settings
 from src.models.facts import Game, PlayerGameStat
-from src.models.identity import Player, PlayerExternalId, Team
+from src.models.identity import Team
 from src.services.result_eligibility import no_pending_correction
 from src.services.roster_stat_model import STATS, RECIPE, estimate, finite
 from src.services.roster_stat_prospective import publish

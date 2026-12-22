@@ -22,7 +22,6 @@ import itertools
 import json
 from datetime import datetime, timezone
 
-import numpy as np
 from sqlalchemy import select
 
 import src.services.projection_engine as engine

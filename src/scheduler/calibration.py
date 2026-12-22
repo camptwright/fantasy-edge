@@ -367,7 +367,7 @@ def fantasy_scoring():
 @celery_app.task(name='fantasy.grade_forecasts', soft_time_limit=600, time_limit=900)
 def grade_forecasts():
     async def run():
-        from src.services.forecast_evidence import import_archives,save
+        from src.services.forecast_evidence import import_archives
         async with get_worker_db() as db:
             imported=await import_archives(db,Path(get_settings().raw_archive_dir)/'forecasts')
         if not imported['complete']:
