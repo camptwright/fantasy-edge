@@ -44,7 +44,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     networks: [fantasy]
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
@@ -175,7 +175,7 @@ services:
     mem_limit: 512m
 
   litellm:
-    image: ghcr.io/berriai/litellm:v1.112.2@sha256:3c608333c550304e7fbfa2bcfc0cb9d6a901bba99d9b797d0ea1e3dcb268ed6f
+    image: ghcr.io/berriai/litellm:1.114.2@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
     networks: [fantasy]
     command: ["--config", "/config/litellm.yaml", "--port", "4000"]
     environment:
