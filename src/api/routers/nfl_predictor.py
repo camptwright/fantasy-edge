@@ -63,6 +63,13 @@ async def td_scorers():
     return await run_in_threadpool(latest)
 
 
+@router.get('/experiments/college-basketball')
+async def college_basketball(db: AsyncSession = Depends(get_db)):
+    """Men's college basketball efficiency model: frozen forecasts vs Pinnacle, ratings, live record (research only)."""
+    from src.services.ncaab_forecasts import board
+    return await board(db)
+
+
 @router.get('/experiments/promotion-review')
 async def promotion_review():
     """Every experiment scored against what it would replace; refreshed daily. Never promotes."""

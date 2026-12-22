@@ -303,6 +303,11 @@ async def test_capture_freezes_todays_forecasts_once_and_review_grades_them(db, 
     assert pin["benchmark_log_loss"] == pytest.approx(-math.log(fair_home), abs=1e-4)
     assert await db.scalar(select(func.count()).select_from(ModelPrediction)) == 1
 
+    shown = await ncaab_forecasts.board(db, now)
+    assert [(g["home"], g["away"], g["home_score"]) for g in shown["games"]] == [("Fixture A", "Fixture C", 70)]
+    assert shown["games"][0]["pinnacle_home"] == pytest.approx(fair_home, abs=1e-4)
+    assert shown["ratings"]["top"][0]["team"] == "Fixture A" and len(shown["record"]) == 2
+
 
 def test_pinnacle_probability_prefers_the_moneyline():
     from src.services.ncaab_forecasts import MARKET_SIGMA, pinnacle_probability

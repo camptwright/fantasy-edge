@@ -8,7 +8,7 @@ const ts = require("typescript");
 const src = path.join(__dirname, "..", "src");
 const resolve = Module._resolveFilename;
 Module._resolveFilename = function (request, ...rest) {
-  if (request.startsWith("@/components/ui/") || request === "@/lib/utils") {
+  if (request.startsWith("@/components/") || request === "@/lib/utils") {
     const base = path.join(src, request.slice(2));
     for (const ext of [".tsx", ".ts"]) if (fs.existsSync(base + ext)) return base + ext;
   }

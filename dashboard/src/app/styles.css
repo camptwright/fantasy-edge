@@ -19,7 +19,25 @@
   --color-bg: #0b0f14;
   --color-surface: #131a22;
   --color-border: #212b36;
-  --color-accent: #22c55e;
+  --color-accent: #22c55e; /* app green (text-accent); shadcn's "accent" hover surface is --color-secondary here */
+
+  /* shadcn (base-nova) semantic tokens on the same palette, so primitives copied
+     from the homelab apps' src/components/ui render without per-app restyling. */
+  --color-background: #0b0f14;
+  --color-foreground: #eef2f8;
+  --color-card: #131a22;
+  --color-card-foreground: #eef2f8;
+  --color-popover: #0e1729;
+  --color-popover-foreground: #eef2f8;
+  --color-primary: #10b981;
+  --color-primary-foreground: #070d1a;
+  --color-secondary: #18233a;
+  --color-secondary-foreground: #eef2f8;
+  --color-muted: #18233a;
+  --color-muted-foreground: #8d9ab3;
+  --color-destructive: #f43f5e;
+  --color-input: #26324b;
+  --color-ring: #6ee7b7;
 
   /* Tailwind 3's fixed line heights: v4's are ratios, which children with
      their own text-[11px] inherit and shrink by, compacting every dense table. */
@@ -77,3 +95,7 @@
 .fixed-bar { transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; }
 .workspace-scrollbar { scrollbar-width: none; }
 .workspace-scrollbar::-webkit-scrollbar { display: none; }
+
+/* shadcn orientation variants (from shadcn/tailwind.css) used by src/components/ui/tabs.tsx */
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));

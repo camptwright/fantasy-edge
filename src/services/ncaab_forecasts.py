@@ -235,3 +235,47 @@ async def review_pinnacle(db: AsyncSession) -> dict:
                    "benchmark": "Pinnacle (last pre-tip moneyline, de-vigged; spread when no moneyline)",
                    "metric": "log loss, game-day clustered 95% CI", "forecasts": len(rows),
                    "benchmark_from_spread": from_spread}, graded)
+
+
+_BOARD = """
+    select g.id::text as game_id, g.game_time, g.status, g.neutral_site, g.home_score, g.away_score,
+           h.name as home, a.name as away, p.probability, p.evidence,
+           (select l.price_american from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'moneyline' and l.side = 'home'
+               and l.price_american is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_home,
+           (select l.price_american from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'moneyline' and l.side = 'away'
+               and l.price_american is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_away,
+           (select l.line from team_market_lines l
+             where l.game_id = g.id and l.source = 'pinnacle' and l.market = 'spread' and l.side = 'home'
+               and l.line is not null and l.observed_at < g.game_time
+             order by l.observed_at desc limit 1) as pin_spread
+    from model_predictions p join games g on g.id = p.game_id
+    join teams h on h.id = g.home_team_id join teams a on a.id = g.away_team_id
+    where p.artifact_version = :version and g.game_time >= :start and g.game_time < :end
+    order by g.game_time, h.name
+"""
+
+
+async def board(db: AsyncSession, now: datetime | None = None) -> dict:
+    """Experimental page: yesterday's and today's frozen forecasts next to Pinnacle, the ratings top 25,
+    and the live record (the promotion-review entries)."""
+    today = local_day(now or datetime.now(timezone.utc))
+    start = datetime.combine(today - timedelta(days=1), datetime.min.time(), EASTERN)
+    rows = (await db.execute(text(_BOARD), {"version": VERSION, "start": start, "end": start + timedelta(days=2)})).all()
+    games = []
+    for r in rows:
+        pin = pinnacle_probability(r.pin_home, r.pin_away, r.pin_spread)
+        final = r.status == "final" and r.home_score is not None and r.away_score is not None
+        games.append({"game_id": r.game_id, "day": str(local_day(r.game_time)), "tip": r.game_time.isoformat(),
+                      "status": r.status, "home": r.home, "away": r.away, "neutral": bool(r.neutral_site),
+                      "model_home": round(r.probability, 4), "pinnacle_home": None if pin is None else round(pin, 4),
+                      "margin": (r.evidence or {}).get("margin"),
+                      "home_score": r.home_score if final else None, "away_score": r.away_score if final else None})
+    path = _archive() / "latest.json"
+    ratings = json.loads(path.read_text()) if path.exists() else {}
+    return {"version": VERSION, "today": str(today), "games": games,
+            "ratings": {k: ratings.get(k) for k in ("as_of", "home_edge")} | {"top": (ratings.get("teams") or [])[:25]},
+            "record": [await review(db), await review_pinnacle(db)]}
