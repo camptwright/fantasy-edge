@@ -1,14 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
-  "entry": [
-    "tests/*.test.cjs",
-    "scripts/*.cjs",
-    "e2e/*.spec.ts",
-    "src/components/WorkspaceResearchTools.tsx"
-  ],
-  "ignore": [
-    "src/lib/workspace-api.generated.ts"
-  ],
+  "entry": ["tests/*.test.cjs", "scripts/*.cjs", "e2e/*.spec.ts", "src/components/WorkspaceResearchTools.tsx"],
+  "ignore": ["src/lib/workspace-api.generated.ts"],
   "rules": {
     "exports": "off",
     "types": "off"

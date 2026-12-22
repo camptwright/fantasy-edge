@@ -28,7 +28,9 @@ for (const path of pages) {
     const response = await page.goto(path);
     expect(response?.status()).toBeLessThan(500);
     await page.waitForLoadState("networkidle");
-    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
     expect(
       violations
         .filter((v) => v.impact === "serious" || v.impact === "critical")
