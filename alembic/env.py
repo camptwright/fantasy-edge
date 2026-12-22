@@ -29,12 +29,20 @@ def run_migrations_offline() -> None:
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
+        include_object=include_object,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
     )
     with context.begin_transaction():
         context.run_migrations()
+
+
+def include_object(obj, name, type_, reflected, compare_to):
+    # Some tables and indexes exist only in raw-SQL migrations, with no ORM model. Compare only
+    # what the models declare, so autogenerate and `alembic check` catch a model change without
+    # a migration instead of proposing to drop those objects.
+    return not (reflected and compare_to is None)
 
 
 def run_migrations_online() -> None:
@@ -45,7 +53,8 @@ def run_migrations_online() -> None:
     )
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata, compare_type=True
+            connection=connection, target_metadata=target_metadata, compare_type=True,
+            include_object=include_object,
         )
         with context.begin_transaction():
             context.run_migrations()
