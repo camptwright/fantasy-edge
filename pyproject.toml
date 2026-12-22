@@ -47,9 +47,11 @@ offline = [
 dev = [
   "pytest>=8.3",
   "pytest-asyncio>=0.24",
-  "ruff>=0.8",
+  "ruff==0.17.8",  # pinned: new Ruff releases add rules, which would fail unrelated commits
   "fakeredis>=2.26",
   "pytest-cov>=6.0",
+  "basedpyright>=1.31",
+  "schemathesis>=4.0",
 ]
 
 [build-system]
@@ -71,3 +73,13 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
+# The codebase deliberately writes short statements on one line (`if x: return y`, `a = 1; b = 2`)
+# and names lambdas; these style rules would flag ~760 lines of that. The bug-finding rules stay on.
+ignore = ["E701", "E702", "E731", "E741"]
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+include = ["src", "config", "scripts"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"

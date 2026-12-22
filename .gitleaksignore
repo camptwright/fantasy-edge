@@ -1,0 +1,7 @@
+# Reviewed gitleaks false positives, by fingerprint. Anything new still fails.
+# false positives: identifiers and dict keys in code, an empty .env.example entry, prose in a doc
+abb81caedd3603af91309be44250c82b6ca55395:docs/2026-09-23-audit-remediation-status.md:generic-api-key:12
+96a7bdb1c22abc43368f124a500c23b77614071d:src/services/weather_evidence.py:generic-api-key:52
+40f66644941f293b610b0acdb0681d3d749ba6b1:src/ingest/participation.py:generic-api-key:36
+dbf2c122dbf581a3c3d19722d1f03749e00f8a4c:src/ingest/ncaaf_player_stats.py:generic-api-key:76
+b297b254e9a5ed0c6ee40051b821014a6cc7aef5:.env.example:generic-api-key:18

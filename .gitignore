@@ -14,3 +14,9 @@ logs/
 node_modules/
 .next/
 *.tsbuildinfo
+
+# Quality tooling output
+.coverage
+htmlcov/
+dashboard/playwright-report/
+dashboard/test-results/

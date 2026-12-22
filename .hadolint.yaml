@@ -1,0 +1,6 @@
+# hadolint (https://github.com/hadolint/hadolint); same threshold as CI
+failure-threshold: warning
+ignored:
+  # Pinning distro package versions breaks builds whenever the distro ships a fix; base images are pinned instead
+  - DL3008
+  - DL3018

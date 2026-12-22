@@ -1,0 +1,104 @@
+# Tasks (https://taskfile.dev). `task check` runs on git push; CI runs `task ci` and `task e2e:ci`.
+# Formatting is checked only on files added since main: the existing code predates the formatters
+# and is still being edited in parallel, so it gets one formatting pass later rather than piecemeal.
+version: '3'
+
+tasks:
+  default:
+    cmds: [task --list]
+    silent: true
+
+  check:
+    desc: Everything a push must pass
+    deps: [lint, format:check, types, test, dashboard]
+
+  setup:
+    desc: Create .venv with the dev tools
+    cmds:
+      - uv venv -q --allow-existing .venv
+      - uv pip install -q --python .venv -e ".[dev]"
+
+  ci:
+    desc: What the CI check job runs (Postgres and Redis from the job's services)
+    cmds:
+      - task: setup
+      - task: lint
+      - task: format:check
+      - task: types
+      - task: schema
+      - task: test:ci
+      - task: dashboard:ci
+
+  lint:
+    desc: Ruff lint
+    cmds: [.venv/bin/ruff check .]
+
+  format:
+    desc: Ruff format the Python files added since main
+    cmds:
+      - git diff --name-only --diff-filter=A "${BASE_REF:-origin/main}" -- "*.py" | xargs -r .venv/bin/ruff format
+
+  format:check:
+    cmds:
+      - git diff --name-only --diff-filter=A "${BASE_REF:-origin/main}" -- "*.py" | xargs -r .venv/bin/ruff format --check
+
+  types:
+    desc: basedpyright (only errors beyond .basedpyright/baseline.json fail)
+    cmds: [.venv/bin/basedpyright]
+
+  test:
+    desc: pytest (tests needing Postgres skip without one)
+    cmds: [.venv/bin/pytest -q --cov=src --cov=config]
+
+  test:ci:
+    desc: pytest with Postgres and the coverage floor; raise the floor as tests grow, never lower it
+    cmds: [.venv/bin/pytest -q --cov=src --cov=config --cov-fail-under=76]
+
+  schema:
+    desc: Migrations apply and match the models (needs Postgres, see POSTGRES_* in config/settings.py)
+    cmds:
+      - .venv/bin/alembic upgrade head
+      - .venv/bin/alembic check
+
+  dashboard:
+    desc: 'Dashboard: types, ESLint, Prettier (new files), tests, unused code, dependency rules'
+    dir: dashboard
+    cmds:
+      - npx tsc --noEmit
+      - npm run -s lint
+      - git diff --name-only --diff-filter=A --relative "${BASE_REF:-origin/main}" | xargs -r npx prettier --check --ignore-unknown
+      - npm test --silent
+      - npx knip
+      - npx depcruise src
+
+  dashboard:ci:
+    dir: dashboard
+    cmds:
+      - npm ci
+      - task: dashboard
+
+  e2e:
+    desc: 'Every dashboard page against the real API: axe + screenshots, in the CI browser image (needs Docker). Update screenshots: task e2e -- --update-snapshots'
+    cmds:
+      - dashboard/e2e/run-in-docker.sh {{.CLI_ARGS}}
+
+  e2e:ci:
+    desc: CI's browser job (Postgres and Redis from the job's services)
+    cmds:
+      - task: setup
+      - .venv/bin/alembic upgrade head
+      - cd dashboard && npm ci && npx playwright test
+
+  audit:
+    desc: Known-vulnerable dependencies, secrets, workflows, Dockerfiles, compose files
+    cmds:
+      - osv-scanner scan source -r .
+      - gitleaks git . --redact --no-banner
+      - actionlint
+      - zizmor .
+      - hadolint ./Dockerfile
+      - hadolint dashboard/Dockerfile
+      - docker compose -f docker-compose.yml config --quiet --no-interpolate
+      - docker compose -f docker-compose.override.yml config --quiet --no-interpolate
+      - docker compose -f docker-compose.reekserver-2.yml config --quiet --no-interpolate
+      - docker compose -f docker-compose.workspace.yml config --quiet --no-interpolate
