@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useTransition, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export type Experiment = { key: string; label: string; sport: string };
@@ -21,13 +21,21 @@ export function ExperimentTabs({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const strip = useRef<HTMLDivElement>(null);
+  // On a phone the strip scrolls sideways: keep the selected experiment in view.
+  useEffect(() => {
+    strip.current?.querySelector("[data-active]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [active]);
   return (
     <Tabs
       value={active}
       onValueChange={(value) => start(() => router.push(`/experimental?lab=${value}${query}`, { scroll: false }))}
     >
-      <div className="workspace-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <TabsList aria-label="Experiments" className="h-auto! min-w-max gap-1 bg-slate-900 p-1">
+      <div ref={strip} className="workspace-scrollbar -mx-4 overflow-x-auto px-4 sm:mx-0 sm:overflow-visible sm:px-0">
+        <TabsList
+          aria-label="Experiments"
+          className="h-auto! min-w-max gap-1 bg-slate-900 p-1 sm:w-full sm:min-w-0 sm:flex-wrap sm:justify-start"
+        >
           {labs.map((l) => (
             <TabsTrigger
               key={l.key}

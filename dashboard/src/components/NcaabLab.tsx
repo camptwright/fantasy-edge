@@ -41,7 +41,9 @@ function favourite(g: NcaabGame) {
 
 function Result({ g }: { g: NcaabGame }) {
   if (g.home_score == null || g.away_score == null)
-    return <span className="text-slate-400">{g.status === "scheduled" ? `${tipTime(g.tip)} ET` : g.status}</span>;
+    return (
+      <span className="whitespace-nowrap text-slate-400">{g.status === "scheduled" ? tipTime(g.tip) : g.status}</span>
+    );
   const right = g.home_score > g.away_score === g.model_home >= 0.5;
   return (
     <span className={right ? "text-emerald-300" : "text-rose-300"}>
@@ -57,7 +59,7 @@ function Games({ title, games }: { title: string; games: NcaabGame[] }) {
       <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold">
         {title} <span className="font-normal text-slate-400">· {games.length} games</span>
       </h3>
-      <div className="max-h-[32rem] overflow-auto">
+      <div className="sm:max-h-[32rem] sm:overflow-auto">
         <Table className="text-sm">
           <TableHeader>
             <TableRow className="text-left text-xs text-slate-400">
@@ -65,7 +67,7 @@ function Games({ title, games }: { title: string; games: NcaabGame[] }) {
               <TableHead className="px-3 py-2">Model pick</TableHead>
               <TableHead className="px-3 py-2 text-right">Model</TableHead>
               <TableHead className="px-3 py-2 text-right">Pinnacle</TableHead>
-              <TableHead className="px-3 py-2 text-right">Result</TableHead>
+              <TableHead className="px-3 py-2 text-right">Result / ET</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -143,7 +145,7 @@ export function NcaabLab({ data }: { data: NcaabLabData }) {
         })}
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="grid content-start gap-5">
           {!data.games.length && (
             <p role="status" className="rounded-lg border border-slate-800 p-4 text-sm text-slate-300">
@@ -160,26 +162,26 @@ export function NcaabLab({ data }: { data: NcaabLabData }) {
           <Table className="text-sm">
             <TableHeader>
               <TableRow className="text-left text-xs text-slate-400">
-                <TableHead className="px-3 py-1.5">#</TableHead>
-                <TableHead className="px-3 py-1.5">Team</TableHead>
-                <TableHead className="px-3 py-1.5 text-right" title="Points per 100 possessions better than average">
+                <TableHead className="px-2 py-1.5">#</TableHead>
+                <TableHead className="px-2 py-1.5">Team</TableHead>
+                <TableHead className="px-2 py-1.5 text-right" title="Points per 100 possessions better than average">
                   Net
                 </TableHead>
-                <TableHead className="px-3 py-1.5 text-right">Off</TableHead>
-                <TableHead className="px-3 py-1.5 text-right">Def</TableHead>
+                <TableHead className="px-2 py-1.5 text-right">Off</TableHead>
+                <TableHead className="px-2 py-1.5 text-right">Def</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.ratings.top.map((t, i) => (
                 <TableRow key={t.team} className="border-t border-slate-800/70">
-                  <TableCell className="px-3 py-1.5 text-slate-400">{i + 1}</TableCell>
-                  <TableCell className="px-3 py-1.5">{t.team}</TableCell>
-                  <TableCell className="px-3 py-1.5 text-right font-mono">
+                  <TableCell className="px-2 py-1.5 text-slate-400">{i + 1}</TableCell>
+                  <TableCell className="px-2 py-1.5">{t.team}</TableCell>
+                  <TableCell className="px-2 py-1.5 text-right font-mono">
                     {t.net > 0 ? "+" : ""}
                     {t.net.toFixed(1)}
                   </TableCell>
-                  <TableCell className="px-3 py-1.5 text-right font-mono text-slate-300">{t.off.toFixed(1)}</TableCell>
-                  <TableCell className="px-3 py-1.5 text-right font-mono text-slate-300">{t.def.toFixed(1)}</TableCell>
+                  <TableCell className="px-2 py-1.5 text-right font-mono text-slate-300">{t.off.toFixed(1)}</TableCell>
+                  <TableCell className="px-2 py-1.5 text-right font-mono text-slate-300">{t.def.toFixed(1)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

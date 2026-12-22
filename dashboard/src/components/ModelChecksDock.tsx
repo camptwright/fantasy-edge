@@ -28,13 +28,13 @@ export function ModelChecksDock({
         <ChevronUp aria-hidden="true" className="ml-auto size-4 text-slate-400" />
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[80vh] border-slate-800 bg-slate-950 lg:left-60">
-        <SheetHeader className="pb-0 pr-14">
+        <SheetHeader className="sr-only">
           <SheetTitle>Model checks</SheetTitle>
           <SheetDescription>
             Every experiment scored against what it would replace. Refreshed daily; nothing is promoted automatically.
           </SheetDescription>
         </SheetHeader>
-        <div className="overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
+        <div className="overflow-y-auto px-4 pt-4 pr-16 pb-[calc(1rem+env(safe-area-inset-bottom))]">{children}</div>
       </SheetContent>
     </Sheet>
   );
