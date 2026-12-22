@@ -89,7 +89,7 @@ export function WorkspaceRoster({ overview, section = 'team' }: { overview: Over
             <td className="px-2 text-right tabular-nums text-sky-300">{pts(player.engine_week_points)}</td>
             {player.engine_status.startsWith('research') ? <EngineCells player={player} first={first + 1} count={4} />
               : specialistAvailable(player) ? <SpecialistCells player={player} first={first + 1} count={4} />
-              : <td colSpan={4} className="px-2 text-center text-xs text-slate-600">{['K','DEF','DST'].includes(player.position ?? '') ? 'Specialist history incomplete' : 'No engine research'}</td>}
+              : <td colSpan={4} className="px-2 text-center text-xs text-slate-500">{['K','DEF','DST'].includes(player.position ?? '') ? 'Specialist history incomplete' : 'No engine research'}</td>}
             <td className="px-3 text-right tabular-nums">{pts(specialistAvailable(player) ? player.specialist_ros_research?.conditional_ros_points : player.engine_ros_points)}{specialistAvailable(player) && <span className="block text-[10px] text-amber-200">History research · not promoted</span>}</td>
             <td className="px-2"><Meter probability={overview.outcomes?.player_ranges?.[player.player_id]?.boom_probability} tone="up" label="Boom" /></td>
             <td className="px-2"><Meter probability={overview.outcomes?.player_ranges?.[player.player_id]?.bust_probability} tone="down" label="Bust" /></td>

@@ -17,7 +17,7 @@ export function WorkspaceDailyBrief({overview}: {overview: Overview}) {
           <span className="block font-medium">{row.title}</span>
           <span className="mt-1 block text-sm leading-relaxed text-slate-400">{row.detail}</span>
         </span>
-        <span aria-hidden="true" className="text-slate-600 group-hover:text-emerald-300">→</span>
+        <span aria-hidden="true" className="text-slate-500 group-hover:text-emerald-300">→</span>
       </a>
     </li>)}</ol>
   </section>;

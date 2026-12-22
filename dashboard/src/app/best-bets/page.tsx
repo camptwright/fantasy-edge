@@ -206,7 +206,7 @@ export default async function BestBetsPage({
               key={opp.key}
               className="flex items-center gap-3 rounded-lg border border-slate-700 bg-slate-900/40 p-3 sm:gap-4 sm:p-4"
             >
-              <span className="w-5 shrink-0 text-center font-mono text-sm text-slate-600">{index + 1}</span>
+              <span className="w-5 shrink-0 text-center font-mono text-sm text-slate-500">{index + 1}</span>
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center gap-1.5">
                   <SportBadge sport={opp.sport} />
@@ -232,9 +232,9 @@ export default async function BestBetsPage({
         </ol>
       )}
 
-      <p className="mt-6 text-xs text-slate-600">
+      <p className="mt-6 text-xs text-slate-500">
         Want to combine a few of these into a parlay? Build it on the{" "}
-        <Link href="/recommendations" className="text-emerald-400 hover:underline">
+        <Link href="/recommendations" className="text-emerald-400 underline">
           Recommendations
         </Link>{" "}
         page, where the same signals and props carry a parlay slip.

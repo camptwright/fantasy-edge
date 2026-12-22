@@ -29,7 +29,7 @@ export function DistributionCurve({ ranges, colors, boom, bust, height = 140 }: 
 /** Five-segment meter; `null` renders a dash (not simulated), never an empty meter. */
 export function Meter({ probability, tone, label }: { probability: number | null | undefined; tone: "up" | "down"; label: string }) {
   const filled = meterSegments(probability);
-  if (filled == null) return <span className="text-xs text-slate-600" title={`${label}: not simulated`}>–</span>;
+  if (filled == null) return <span className="text-xs text-slate-500" title={`${label}: not simulated`}>–</span>;
   return <span role="img" aria-label={`${label} ${Math.round((probability ?? 0) * 100)}%`} title={`${label} ${Math.round((probability ?? 0) * 100)}%`} className="inline-flex gap-0.5">
     {Array.from({ length: 5 }, (_, i) => <span key={i} className={`h-1.5 w-3 rounded-full ${i < filled ? (tone === "up" ? "bg-emerald-400" : "bg-rose-400") : "bg-slate-700"}`} />)}
   </span>;

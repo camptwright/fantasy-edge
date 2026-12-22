@@ -16,7 +16,7 @@ export function EngineCells({ player, first, count }: { player: PlayerDetail; fi
   return <>{engineWeeks(player, first, count).map((cell, i) => <td key={i} className="px-0.5 py-1.5 text-center">
     {cell ? <span title={`Week ${cell.week} · ${environmentLabel(cell.environment)}`}
       className={`inline-block min-w-10 rounded px-1.5 py-1 text-xs tabular-nums ${heat(cell.points)} ${cell.environment === "market_line" ? "" : "opacity-70 ring-1 ring-inset ring-slate-600"}`}>{cell.points.toFixed(1)}</span>
-      : <span className="text-xs text-slate-600" title="No projected game: bye, not modeled, unavailable, or game already started">—</span>}
+      : <span className="text-xs text-slate-500" title="No projected game: bye, not modeled, unavailable, or game already started">—</span>}
   </td>)}</>;
 }
 
@@ -30,7 +30,7 @@ export function SpecialistCells({player,first,count}: {player:PlayerDetail;first
     const week=first+i, cell=player.specialist_ros_research?.weeks?.find(w=>w.week===week);
     return <td key={week} className="px-0.5 py-1.5 text-center">{cell
       ? <span className="inline-block min-w-10 rounded border border-amber-800 px-1.5 py-1 text-xs tabular-nums text-amber-200" title={`W${week} · constant-role specialist history research, not promoted${cell.kickoff ? '' : ' · kickoff not announced'}`}>{cell.points.toFixed(1)}{!cell.kickoff && <span aria-label="kickoff pending">*</span>}</span>
-      : <span className="text-xs text-slate-600" title="No bound scheduled game in specialist research; not a zero">—</span>}</td>;
+      : <span className="text-xs text-slate-500" title="No bound scheduled game in specialist research; not a zero">—</span>}</td>;
   })}</>;
 }
 
@@ -65,7 +65,7 @@ export function WorkspaceOutlook({ overview }: { overview: Overview }) {
           </th>
           {p.engine_status.startsWith("research") ? <EngineCells player={p} first={first} count={count} />
             : specialistAvailable(p) ? <SpecialistCells player={p} first={first} count={count} />
-            : <td colSpan={count} className="px-2 text-center text-xs text-slate-600">{['K','DEF','DST'].includes(p.position ?? '') ? 'Specialist history incomplete' : "No engine research"}</td>}
+            : <td colSpan={count} className="px-2 text-center text-xs text-slate-500">{['K','DEF','DST'].includes(p.position ?? '') ? 'Specialist history incomplete' : "No engine research"}</td>}
           <td className="px-3 text-right tabular-nums">{pts(specialistAvailable(p) ? p.specialist_ros_research?.conditional_ros_points : p.engine_ros_points)}<span className="block text-[10px] text-slate-500">{specialistAvailable(p) ? `${p.specialist_ros_research?.remaining_games} g · conditional` : p.engine_ros_games ? `${p.engine_ros_games} g` : ""}</span></td>
         </tr>)}</tbody>
       </table>

@@ -20,7 +20,7 @@ export function WorkspaceTradeIdeas({ ideas, league }: { ideas: TradeIdeas | nul
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <span className="text-xs tabular-nums text-slate-500">{i + 1}</span>
           <span>Give <a href={playerProfileHref(league, r.give.player_id)} className="font-semibold hover:underline">{r.give.name}</a> <span className="text-xs text-slate-500">{r.give.position}</span></span>
-          <span aria-hidden="true" className="text-slate-600">⇄</span>
+          <span aria-hidden="true" className="text-slate-500">⇄</span>
           <span>Get <a href={playerProfileHref(league, r.get.player_id)} className="font-semibold text-emerald-300 hover:underline">{r.get.name}</a> <span className="text-xs text-slate-500">{r.get.position}</span></span>
           <span className="text-xs text-slate-400">with {r.partner ?? "another team"}</span>
         </div>

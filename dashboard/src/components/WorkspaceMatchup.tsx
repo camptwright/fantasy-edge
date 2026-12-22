@@ -31,7 +31,7 @@ export function WorkspaceMatchup({ overview }: { overview: Overview }) {
           <div className={`flex flex-wrap gap-2 ${i ? "justify-end" : ""}`}><dt className="text-slate-500">Engine offense ({engine.covered}/{engine.offense})</dt><dd className="tabular-nums text-sky-300">{pts(engine.total)}</dd></div>
         </dl>
       </div>)}
-      <p aria-hidden="true" className="order-2 text-sm font-semibold text-slate-600">VS</p>
+      <p aria-hidden="true" className="order-2 text-sm font-semibold text-slate-500">VS</p>
     </div>
     <WinBar overview={overview} />
     {!!matchup.mine?.empty_slot_options?.length && <div className="border-t border-amber-800/50 px-5 py-3 text-sm" aria-label="Empty lineup slots">

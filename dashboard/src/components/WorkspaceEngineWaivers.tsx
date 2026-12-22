@@ -72,7 +72,7 @@ export function WorkspaceEngineWaivers({ overview }: { overview: Overview }) {
           <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${tone}`}>{label}</span>
           <a href={playerProfileHref(overview.league_id, row.add.player_id)} className="font-semibold hover:text-emerald-300 hover:underline">Add {row.add.name}</a>
           <span className="text-xs text-slate-500">{row.add.position} · {row.add.team ?? "FA"}</span>
-          <span className="text-slate-600">→</span>
+          <span className="text-slate-500">→</span>
           {row.compare ? <a href={playerProfileHref(overview.league_id, row.compare.player_id)} className="text-sm text-slate-300 hover:underline">drop {row.compare.name}</a> : null}
           <dl className="ml-auto flex gap-4 text-right text-xs">
             {row.ros_gain != null && <div><dt className="text-slate-500">{weeks}-week lineup gain</dt><dd className="text-base font-semibold tabular-nums text-emerald-300">{signed(row.ros_gain)}</dd></div>}
