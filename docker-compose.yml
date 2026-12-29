@@ -28,7 +28,7 @@ x-app: &app
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     networks: [fantasy]
     environment:
@@ -44,7 +44,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     restart: unless-stopped
     networks: [fantasy]
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
@@ -175,7 +175,7 @@ services:
     mem_limit: 512m
 
   litellm:
-    image: ghcr.io/berriai/litellm:v1.112.2@sha256:3c608333c550304e7fbfa2bcfc0cb9d6a901bba99d9b797d0ea1e3dcb268ed6f
+    image: ghcr.io/berriai/litellm:1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110
     networks: [fantasy]
     command: ["--config", "/config/litellm.yaml", "--port", "4000"]
     environment:
